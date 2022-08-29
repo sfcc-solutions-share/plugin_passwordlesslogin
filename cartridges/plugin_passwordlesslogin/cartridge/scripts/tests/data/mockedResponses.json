@@ -1,0 +1,25 @@
+{
+    "passwordlessAuthCustomer": {
+        "error": {
+            "status_code": "400 BAD_REQUEST",
+            "message": "Invalid header."
+        }
+    },
+    "passwordlessAccessToken": {
+        "success": {
+            "access_token" : "eyJ2Z12345",
+            "id_token" : "eyJraWQi12345",
+            "refresh_token" : "1aDRNe8MacwTPUhGCl30TGMuCAuFfhAAtFLHICuYabc",
+            "expires_in" : 1800,
+            "token_type" : "BEARER",
+            "usid" : "d491aa5a-38a6-4312-9d0f-55501a53a999",
+            "customer_id" : "bcbqWUldnQQHZh7TaxYINWyo3V",
+            "enc_user_id" : "7d0be5c10936f10174e26a96ddab6eff",
+            "idp_access_token" : "pwdless"
+        },
+        "error": {
+            "status_code": "401 UNAUTHORIZED",
+            "message": "Invalid token(u)"
+        }
+    }
+}

@@ -1,0 +1,225 @@
+'use strict';
+
+const server = require('server');
+
+const csrfProtection = require('*/cartridge/scripts/middleware/csrf');
+
+/**
+ * PasswordlessLogin-Auth : PasswordlessLogin-Auth endpoint will render the shopper's account page. Once a shopper logs in they will see is a dashboard that displays profile, address, payment and order information.
+ * @name PasswordlessLogin-Auth
+ * @function
+ * @memberof PasswordlessLogin
+ * @param {middleware} - server.middleware.https
+ * @param {middleware} - csrfProtection.validateAjaxRequest
+ * @param {querystringparameter} - rurl - redirect url. The value of this is a number. This number then gets mapped to an endpoint set up in oAuthRenentryRedirectEndpoints.js
+ * @param {httpparameter} - loginEmail - The email associated with the shopper's account.
+ * @param {httpparameter} - csrf_token - a CSRF token
+ * @param {category} - sensitive
+ * @param {returns} - json
+ * @param {serverfunction} - post
+ *
+ */
+server.post(
+    'Auth',
+    server.middleware.https,
+    csrfProtection.validateAjaxRequest,
+    function (req, res, next) {
+        const BasketMgr = require('dw/order/BasketMgr');
+        const HashMap = require('dw/util/HashMap');
+        const CustomerMgr = require('dw/customer/CustomerMgr');
+        const Logger = require('dw/system/Logger');
+        const Resource = require('dw/web/Resource');
+        const Template = require('dw/util/Template');
+        const URLUtils = require('dw/web/URLUtils');
+        const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
+        const mergeCartHelpers = require('*/cartridge/scripts/helpers/mergeCartHelpers');
+        const scapiModel = require('*/cartridge/models/scapiModel');
+
+        var email = req.form.loginEmail;
+        var login = req.form.login || null;
+        var profiles = [];
+
+        if (!login && (!email || !helpers.validateEmail(email))) {
+            res.json({
+                fields: {
+                    loginEmail: Resource.msg('error.message.passwordlesslogin.form', 'login', null)
+                }
+            });
+            return next();
+        }
+
+        var receivedMsgHeading = Resource.msg('msg.passwordless.login.received.heading', 'login', null);
+        var buttonText = Resource.msg('button.text.loginform', 'login', null);
+        var returnUrl = URLUtils.url('Login-Show').toString();
+
+        var template = new Template('account/components/passwordlessMsgBody');
+        var receivedMsgBodyParams = new HashMap();
+        receivedMsgBodyParams.profiles = [];
+
+        // get customer profiles matching this email address
+        if (!login) {
+            profiles = helpers.searchProfiles(email);
+            // if we have more than 1 matching profile, have customer select correct login
+            if (profiles.length === 1 && profiles[0] && profiles[0].login) {
+                login = profiles[0].login;
+            } else if (profiles.length > 1) {
+                receivedMsgBodyParams.profiles = profiles;
+                res.json({
+                    success: true,
+                    receivedMsgHeading: Resource.msg('msg.passwordless.login.multi.heading', 'login', null),
+                    receivedMsgBody: template.render(receivedMsgBodyParams).text
+                });
+                return next();
+            }
+        }
+
+        // error if login has not been set
+        if (!login) {
+            res.json({
+                fields: {
+                    loginEmail: Resource.msg('error.message.passwordlesslogin.auth', 'login', null)
+                }
+            });
+            return next();
+        }
+
+        // save basket data to profile custom attribute
+        try {
+            var currentBasket = BasketMgr.getCurrentBasket();
+            var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
+            if (passwordlessCustomer && passwordlessCustomer.profile && currentBasket && !currentBasket.getProductLineItems().isEmpty()) {
+                mergeCartHelpers.saveBasketData(passwordlessCustomer.profile, currentBasket);
+            }
+        } catch (ex) {
+            Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+        }
+
+        const authResult = scapiModel.authPasswordlessCustomer(login);
+        if (authResult.success) {
+            res.json({
+                success: true,
+                receivedMsgHeading: receivedMsgHeading,
+                receivedMsgBody: template.render(receivedMsgBodyParams).text,
+                buttonText: buttonText,
+                returnUrl: returnUrl
+            });
+        } else {
+            res.json({
+                fields: {
+                    loginEmail: Resource.msg('error.message.passwordlesslogin.auth', 'login', null)
+                }
+            });
+        }
+        return next();
+    }
+);
+
+/**
+ * PasswordlessLogin-Callback : This endpoint is called as the callback for Passwordless Login auth calls
+ * @name PasswordlessLogin-Callback
+ * @function
+ * @memberof PasswordlessLogin
+ * @param {middleware} - server.middleware.https
+ * @param {serverfunction} - post
+ */
+server.post('Callback',
+    server.middleware.https,
+    function (req, res, next) {
+        const CustomerMgr = require('dw/customer/CustomerMgr');
+        const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
+
+        var parsedBody = helpers.parsePasswordlessLoginCallback(req);
+        var email = parsedBody.email_id;
+        var login = parsedBody.login_id;
+        var token = parsedBody.token;
+        var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
+        var success = false;
+
+        if (token && email) {
+            helpers.sendPasswordlessLoginEmail(email, token, passwordlessCustomer);
+            success = true;
+        }
+
+        res.json({
+            success: success
+        });
+        next();
+    }
+);
+
+/**
+ * PasswordlessLogin-MergeBasket : This endpoint is called after a successful session bridge to re-create the guest basket
+ * @name PasswordlessLogin-MergeBasket
+ * @function
+ * @memberof PasswordlessLogin
+ * @param {middleware} - server.middleware.https
+ * @param {serverfunction} - get
+ */
+server.get('MergeBasket',
+    server.middleware.https,
+    function (req, res, next) {
+        // restore the guest basket
+        require('*/cartridge/scripts/helpers/mergeCartHelpers').recreateBasket(req);
+
+        const redirectUrl = require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(req.querystring.rurl, req.session.privacyCache, false);
+        res.redirect(redirectUrl);
+        return next();
+    }
+);
+
+/**
+ * PasswordlessLogin-Login : This endpoint is called from customer email or sms and will contain passwordless login token
+ * @name PasswordlessLogin-Login
+ * @function
+ * @memberof PasswordlessLogin
+ * @param {middleware} - server.middleware.https
+ * @param {serverfunction} - get
+ */
+server.use('Login',
+    server.middleware.https,
+    function (req, res, next) {
+        const Resource = require('dw/web/Resource');
+        const URLUtils = require('dw/web/URLUtils');
+        const scapiModel = require('*/cartridge/models/scapiModel');
+        const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
+
+        var token = req.querystring.token || req.querystring.Token || null;
+        var errorMessage = Resource.msg('error.passwordless.login.failure', 'login', null);
+
+        // error out if token is not present
+        if (!token) {
+            res.render('/error', {
+                message: errorMessage
+            });
+            return next();
+        }
+
+        // call SCAPI for access token
+        const authResult = scapiModel.getPasswordlessAccessToken(token);
+        if (!authResult || !authResult.accessToken) {
+            res.render('/error', {
+                message: errorMessage
+            });
+            return next();
+        }
+
+        // exchange JWT into a new session dwsid
+        const jwtResult = scapiModel.getSessionBridge(authResult.accessToken, req.remoteAddress);
+
+        // add the cookies to the current response object
+        if (jwtResult.success && jwtResult.cookies) {
+            helpers.addCookiesToResponse(jwtResult.cookies, res.base);
+        } else {
+            res.render('/error', {
+                message: errorMessage
+            });
+            return next();
+        }
+
+        // this needs to be a redirect so we're in the new session with the logged in customer
+        res.redirect(URLUtils.https('PasswordlessLogin-MergeBasket'));
+        return next();
+    }
+);
+
+module.exports = server.exports();

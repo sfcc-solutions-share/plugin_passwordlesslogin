@@ -1,0 +1,45 @@
+{
+  "name": "plugin_passwordlesslogin",
+  "version": "0.0.1",
+  "description": "Plugin for Passwordless Login with SFRA",
+  "license": "UNLICENSED",
+  "scripts": {
+    "lint": "sgmf-scripts --lint js && sgmf-scripts --lint css",
+    "upload": "sgmf-scripts --upload -- ",
+    "uploadCartridge": "sgmf-scripts --uploadCartridge plugin_passwordlesslogin",
+    "compile:js": "sgmf-scripts --compile js",
+    "compile:scss": "sgmf-scripts --compile css",
+    "build": "npm run compile:js && npm run compile:scss",
+    "watch": "sgmf-scripts --watch",
+    "pwdless:deploy": "b2c-tools feature deploy \"Passwordless Login\" --config ../dw.json",
+    "pwdless:get": "b2c-tools feature get \"Passwordless Login\" --config ../dw.json",
+    "pwdless:remove": "b2c-tools feature remove \"Passwordless Login\" --config ../dw.json"
+  },
+  "author": "Sandra Golden <sgolden@salesforce.com>",
+  "contributors": [
+    "Charles Lavery <clavery@salesforce.com>"
+  ],
+  "devDependencies": {
+    "css-loader": "^0.28.11",
+    "eslint": "^3.19.0",
+    "eslint-config-airbnb-base": "^5.0.3",
+    "eslint-plugin-import": "^1.16.0",
+    "node-sass": "^4.12.0",
+    "postcss-loader": "^2.1.6",
+    "sass-loader": "^7.3.1",
+    "sgmf-scripts": "^2.3.0",
+    "stylelint": "^8.4.0",
+    "stylelint-config-standard": "^17.0.0",
+    "stylelint-scss": "^2.5.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin.git"
+  },
+  "paths": {
+    "base": "../storefront-reference-architecture/cartridges/app_storefront_base/"
+  },
+  "b2c-tools": {
+    "features-dir": "./features"
+  }
+}
