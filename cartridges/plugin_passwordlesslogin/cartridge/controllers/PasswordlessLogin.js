@@ -83,11 +83,11 @@ server.post(
             return next();
         }
 
-        // save basket data to profile custom attribute
+        // save basket and session data to profile custom attribute
         try {
-            var currentBasket = BasketMgr.getCurrentBasket();
+            var currentBasket = BasketMgr.getCurrentOrNewBasket();
             var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
-            if (passwordlessCustomer && passwordlessCustomer.profile && currentBasket && !currentBasket.getProductLineItems().isEmpty()) {
+            if (passwordlessCustomer && passwordlessCustomer.profile && currentBasket) {
                 mergeCartHelpers.saveBasketData(passwordlessCustomer.profile, currentBasket);
             }
         } catch (ex) {

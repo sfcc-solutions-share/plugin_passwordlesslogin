@@ -40,17 +40,20 @@ const getProductLineItems = (basket) => {
  * @constructor
  */
 function JsonBasket(basket) {
-    var Logger = require('dw/system/Logger');
+    const Logger = require('dw/system/Logger');
+    const sessionHelpers = require('*/cartridge/scripts/helpers/sessionHelpers');
 
-    if (!basket || basket.getProductLineItems().isEmpty()) {
+    if (!basket) {
         this.basketObject = null;
         this.jsonBasket = null;
     } else {
         try {
             this.basketObject = {
                 productLineItems: getProductLineItems(basket),
-                custom: {}
+                custom: {},
+                sessionAttributes: sessionHelpers.getSessionVars()
             };
+            // save basket custom attributes
             Object.keys(basket.getCustom()).forEach((key) => {
                 this.basketObject.custom[key] = basket.custom[key];
             });

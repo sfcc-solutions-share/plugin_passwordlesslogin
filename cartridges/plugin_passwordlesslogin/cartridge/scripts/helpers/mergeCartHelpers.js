@@ -29,7 +29,7 @@ const getBasketData = () => {
     try {
         var profile = customer.profile;
         var jsonData = Object.hasOwnProperty.call(profile.custom, 'basketData')
-        && profile.custom.basketData ? profile.custom.basketData : null;
+            && profile.custom.basketData ? profile.custom.basketData : null;
         if (jsonData) {
             basketData = JSON.parse(jsonData);
         }
@@ -73,6 +73,7 @@ const canProductBeAdded = (productId) => {
 const recreateBasket = (req) => {
     const basketCalculationHelpers = require('*/cartridge/scripts/helpers/basketCalculationHelpers');
     const cartHelpers = require('*/cartridge/scripts/cart/cartHelpers');
+    const sessionHelpers = require('*/cartridge/scripts/helpers/sessionHelpers');
 
     const basket = require('dw/order/BasketMgr').getCurrentOrNewBasket();
     const basketObject = getBasketData();
@@ -84,6 +85,11 @@ const recreateBasket = (req) => {
 
     Transaction.begin();
     try {
+        // restore session custom attributes
+        if (basketObject.sessionAttributes && Object.keys(basketObject.sessionAttributes).length) {
+            sessionHelpers.restoreSessionVars(basketObject.sessionAttributes);
+        }
+
         // Attempt to add all products
         results = basketObject.productLineItems.map((product) => {
             if (!canProductBeAdded(product.pid)) {
@@ -123,8 +129,6 @@ const recreateBasket = (req) => {
     if (errors) {
         Logger.warn('Could not add one or more products to the cart. ' + errors);
     }
-
-    return;
 };
 
 module.exports = {
