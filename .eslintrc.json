@@ -4,6 +4,11 @@
     "parserOptions": {
         "ecmaVersion": 2018
     },
+    "globals": {
+        "customer": true,
+        "request": true,
+        "session": true
+    },
     "rules": {
         "import/no-unresolved": "off",
         "indent": ["error", 4, { "SwitchCase": 1, "VariableDeclarator": 1 }],

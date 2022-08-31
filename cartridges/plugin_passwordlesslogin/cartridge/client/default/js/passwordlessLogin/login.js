@@ -1,4 +1,5 @@
-const base = require('base/login/login');
+'use strict';
+
 const formValidation = require('base/components/formValidation');
 
 /**
@@ -9,9 +10,9 @@ const updateModalContents = (data) => {
     $('.request-passwordless-login-title').text(data.receivedMsgHeading || '');
     $('.request-passwordless-login-body').empty().append(data.receivedMsgBody || '');
 
-    if (data.buttonText && data.returnUrl) {
+    if (data.buttonText && data.redirectUrl) {
         $('.send-passwordless-email-btn').empty().html(
-            `<a href="${data.returnUrl}" class="btn btn-primary btn-block">
+            `<a href="${data.redirectUrl}" class="btn btn-primary btn-block">
                 ${data.buttonText}
             </a>`);
     } else {
@@ -19,11 +20,8 @@ const updateModalContents = (data) => {
     }
 };
 
-/**
- * Initialize plugins
- */
-const init = () => {
-    $(document).ready(function () {
+module.exports = {
+    submitPwdlessForm: function () {
         $('.passwordless-form').submit(function (e) {
             var form = $(this);
             e.preventDefault();
@@ -47,7 +45,9 @@ const init = () => {
             });
             return false;
         });
+    },
 
+    selectPwdlessLogin: function () {
         $(document).on('click', '.btn-pwdless-select-login', function (e) {
             e.preventDefault();
             var form = $('.passwordless-form');
@@ -74,10 +74,5 @@ const init = () => {
             });
             return false;
         });
-    });
-};
-
-module.exports = {
-    ...base,
-    ...{ init: init }
+    }
 };

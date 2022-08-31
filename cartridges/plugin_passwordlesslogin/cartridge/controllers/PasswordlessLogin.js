@@ -30,13 +30,14 @@ server.post(
         const Logger = require('dw/system/Logger');
         const Resource = require('dw/web/Resource');
         const Template = require('dw/util/Template');
-        const URLUtils = require('dw/web/URLUtils');
+        const accountHelpers = require('*/cartridge/scripts/helpers/accountHelpers');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
-        const mergeCartHelpers = require('*/cartridge/scripts/helpers/mergeCartHelpers');
+        const restoreDataHelpers = require('*/cartridge/scripts/helpers/restoreDataHelpers');
         const scapiModel = require('*/cartridge/models/scapiModel');
 
         var email = req.form.loginEmail;
         var login = req.form.login || null;
+        var reentryEndpoint = req.querystring.reentryEndpoint || 1;
         var profiles = [];
 
         if (!login && (!email || !helpers.validateEmail(email))) {
@@ -50,11 +51,12 @@ server.post(
 
         var receivedMsgHeading = Resource.msg('msg.passwordless.login.received.heading', 'login', null);
         var buttonText = Resource.msg('button.text.loginform', 'login', null);
-        var returnUrl = URLUtils.url('Login-Show').toString();
+        var redirectUrl = accountHelpers.getLoginRedirectURL(reentryEndpoint, req.session.privacyCache, false);
 
         var template = new Template('account/components/passwordlessMsgBody');
         var receivedMsgBodyParams = new HashMap();
         receivedMsgBodyParams.profiles = [];
+        receivedMsgBodyParams.reentryEndpoint = reentryEndpoint;
 
         // get customer profiles matching this email address
         if (!login) {
@@ -85,10 +87,14 @@ server.post(
 
         // save basket and session data to profile custom attribute
         try {
-            var currentBasket = BasketMgr.getCurrentOrNewBasket();
+            var currentBasket = BasketMgr.getCurrentBasket();
             var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
-            if (passwordlessCustomer && passwordlessCustomer.profile && currentBasket) {
-                mergeCartHelpers.saveBasketData(passwordlessCustomer.profile, currentBasket);
+            if (passwordlessCustomer && passwordlessCustomer.profile) {
+                restoreDataHelpers.saveData({
+                    profile: passwordlessCustomer.profile,
+                    basket: currentBasket,
+                    redirectUrl: redirectUrl
+                });
             }
         } catch (ex) {
             Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
@@ -101,7 +107,7 @@ server.post(
                 receivedMsgHeading: receivedMsgHeading,
                 receivedMsgBody: template.render(receivedMsgBodyParams).text,
                 buttonText: buttonText,
-                returnUrl: returnUrl
+                redirectUrl: redirectUrl
             });
         } else {
             res.json({
@@ -148,20 +154,20 @@ server.post('Callback',
 );
 
 /**
- * PasswordlessLogin-MergeBasket : This endpoint is called after a successful session bridge to re-create the guest basket
- * @name PasswordlessLogin-MergeBasket
+ * PasswordlessLogin-RestoreData : This endpoint is called after a successful session bridge to re-create the guest basket
+ * @name PasswordlessLogin-RestoreData
  * @function
  * @memberof PasswordlessLogin
  * @param {middleware} - server.middleware.https
  * @param {serverfunction} - get
  */
-server.get('MergeBasket',
+server.get('RestoreData',
     server.middleware.https,
     function (req, res, next) {
-        // restore the guest basket
-        require('*/cartridge/scripts/helpers/mergeCartHelpers').recreateBasket(req);
+        // restore the guest basket, session attributes, and set redirect URL
+        const result = require('*/cartridge/scripts/helpers/restoreDataHelpers').restoreData(req);
 
-        const redirectUrl = require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(req.querystring.rurl, req.session.privacyCache, false);
+        const redirectUrl = result && result.redirectUrl ? result.redirectUrl : require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(req.querystring.rurl, req.session.privacyCache, false);
         res.redirect(redirectUrl);
         return next();
     }
@@ -216,8 +222,8 @@ server.use('Login',
             return next();
         }
 
-        // this needs to be a redirect so we're in the new session with the logged in customer
-        res.redirect(URLUtils.https('PasswordlessLogin-MergeBasket'));
+        // this needs to be a redirect, so we're in the new session with the logged in customer
+        res.redirect(URLUtils.https('PasswordlessLogin-RestoreData'));
         return next();
     }
 );
