@@ -3,5 +3,6 @@
 var processInclude = require('base/util');
 
 $(document).ready(function () {
-    processInclude(require('./login/login'));
+    processInclude(require('base/login/login'));
+    processInclude(require('./passwordlessLogin/login'));
 });

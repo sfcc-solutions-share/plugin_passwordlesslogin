@@ -1,5 +1,4 @@
 'use strict';
-/* global request */
 
 const Site = require('dw/system/Site');
 const currentSite = Site.getCurrent();
