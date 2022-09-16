@@ -227,6 +227,14 @@ module.exports = {
             defaultSite = vars.appliedSites[vars.appliedSites.length - 1];
         }
 
+        // ensure vars are set in non-interactive mode (CI)
+        // so the questions do not throw an exception and fail the run
+        if (!process.stdin.isTTY) {
+            if (!vars.siteId && defaultSite) {
+                vars.siteId = defaultSite;
+            }
+        }
+
         return [
             // short code is now a core variable of the environment: env.shortCode
             // sandbox default is in package.json and CI/CD environment vars
@@ -276,13 +284,15 @@ module.exports = {
             }
         }
 
-        // remove from cartridge paths
-        await removeSiteFromCartridgePath({ env, logger }, PWDLESS_LOGIN.CARTRIDGE_NAME, installedSites);
+        if (installedSites.length) {
+            // remove from cartridge paths
+            await removeSiteFromCartridgePath({ env, logger }, PWDLESS_LOGIN.CARTRIDGE_NAME, installedSites);
 
-        // disable site preference
-        await updateSitePreferences({ env, logger }, installedSites, PWDLESS_LOGIN.SITE_PREF_GROUP, {
-            c_enablePasswordlessLogin: false
-        });
+            // disable site preference
+            await updateSitePreferences({ env, logger }, installedSites, PWDLESS_LOGIN.SITE_PREF_GROUP, {
+                c_enablePasswordlessLogin: false
+            });
+        }
 
         // remove SLAS Client ID
         await deleteSLASClient({ env, logger, vars });
