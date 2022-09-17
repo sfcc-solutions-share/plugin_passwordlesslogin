@@ -83,7 +83,6 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
     });
 
     // update cartridge paths
-    logger.info(`Adding plugin_passwordlesslogin before app_storefront_base (${vars.siteId})`);
     await addToSiteCartridgePath({ env, logger }, PWDLESS_LOGIN.CARTRIDGE_NAME, vars.siteId, {
         name: PWDLESS_LOGIN.CARTRIDGE_NAME,
         position: 'before',

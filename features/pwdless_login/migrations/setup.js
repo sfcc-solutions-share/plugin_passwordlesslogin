@@ -15,7 +15,7 @@ module.exports = {
 
         // run this import every time
         logger.info('==== RUNNING PASSWORDLESS LOGIN META MIGRATIONS ====');
-        await helpers.siteArchiveImport(env, path.join(helpers.CONFIG.MIGRATIONS_DIR, PWDLESS_LOGIN_META));
+        await helpers.siteArchiveImport(env, path.join(__dirname, PWDLESS_LOGIN_META));
         logger.info('==== FINISHED PASSWORDLESS LOGIN META MIGRATIONS ====');
     },
 
