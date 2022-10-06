@@ -367,3 +367,16 @@ Before committing code to this project, please run the following scripts and ens
 
 A special thank you to [Charles Lavery ](https://github.com/clavery/) for creating [b2c-tools](https://github.com/salesforceCommerceCloud/b2c-tools) which allows for the fully automated installation of this cartridge, including creating the SLAS private client :rocket: Thank you!
 
+## License
+
+Licensed under the current NDA and licensing agreement in place with your organization. (This is explicitly **not** open source licensing.)
+
+### Support
+
+**This project should not be treated as Salesforce Product.** It is a tool and strategy for B2C projects. Customers and partners implement this at-will with no expectation of roadmap, technical support, defect resolution, production-style SLAs.
+
+This project is maintained by the **Salesforce Community**. Salesforce Commerce Cloud or Salesforce Platform Technical Support do not support this project or its setup.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+For feature requests or bugs, please open a [GitHub issue](https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin/issues).
