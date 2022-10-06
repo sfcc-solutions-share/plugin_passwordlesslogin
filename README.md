@@ -49,6 +49,8 @@ Because `plugin_slas` and `plugin_passwordlesslogin` both utilize the SLAS APIs 
 
 ## Cartridge Installation
 
+**Note**: Requires minimum compatibility mode 21.2.
+
 ### Install and Upload the Cartridge
 
 1. Clone this repository. The name of the top-level directory is `plugin_passwordlesslogin`.
