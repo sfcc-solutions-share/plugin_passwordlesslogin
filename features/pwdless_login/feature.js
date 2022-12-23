@@ -102,12 +102,14 @@ async function upsertSLASClient({ env, logger, vars }) {
         var sites = await env.ocapi.get('sites');
         var siteIDs = sites.data.data.map(s => s.id);
 
-        var callbacks = [];
+        var callbackUris = [];
+        var redirectUris = [];
         logger.debug(`Adding channels ${siteIDs}`);
         for (const siteId of siteIDs) {
             const localeIds = await getLocaleIds({ env, logger }, siteId);
             localeIds.forEach((localeId) => {
-                callbacks.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/${localeId}/PasswordlessLogin-Callback`);
+                callbackUris.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/${localeId}/PasswordlessLogin-Callback`);
+                redirectUris.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/${localeId}/SLASCallback-RetrieveCode`);
             });
         }
 
@@ -124,9 +126,12 @@ async function upsertSLASClient({ env, logger, vars }) {
             secret: clientSecret,
             isPrivateClient: 'true',
             channels: siteIDs,
-            scopes: ['sfcc.pwdless_login'],
-            redirectUri: [],
-            callbackUri: callbacks
+            scopes: [
+                'sfcc.pwdless_login',
+                'sfcc.shopper-baskets-orders.rw'
+            ],
+            redirectUri: redirectUris,
+            callbackUri: callbackUris
         };
 
         try {
