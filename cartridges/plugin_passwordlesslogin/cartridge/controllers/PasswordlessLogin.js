@@ -24,7 +24,6 @@ server.post(
     server.middleware.https,
     csrfProtection.validateAjaxRequest,
     function (req, res, next) {
-        const BasketMgr = require('dw/order/BasketMgr');
         const HashMap = require('dw/util/HashMap');
         const CustomerMgr = require('dw/customer/CustomerMgr');
         const Logger = require('dw/system/Logger');
@@ -85,14 +84,12 @@ server.post(
             return next();
         }
 
-        // save basket and session data to profile custom attribute
+        // save session data to profile custom attribute
         try {
-            var currentBasket = BasketMgr.getCurrentBasket();
             var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
             if (passwordlessCustomer && passwordlessCustomer.profile) {
                 restoreDataHelpers.saveData({
                     profile: passwordlessCustomer.profile,
-                    basket: currentBasket,
                     redirectUrl: redirectUrl
                 });
             }
@@ -165,7 +162,7 @@ server.get('RestoreData',
     server.middleware.https,
     function (req, res, next) {
         // restore the guest basket, session attributes, and set redirect URL
-        const result = require('*/cartridge/scripts/helpers/restoreDataHelpers').restoreData(req);
+        const result = require('*/cartridge/scripts/helpers/restoreDataHelpers').restoreData();
 
         const redirectUrl = result && result.redirectUrl ? result.redirectUrl : require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(req.querystring.rurl, req.session.privacyCache, false);
         res.redirect(redirectUrl);
