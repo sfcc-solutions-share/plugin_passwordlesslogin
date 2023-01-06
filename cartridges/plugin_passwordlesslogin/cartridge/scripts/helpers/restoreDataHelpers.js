@@ -55,7 +55,8 @@ const saveData = (args) => {
 
     const savedData = {
         sessionAttributes: getSessionVars(),
-        redirectUrl: args.redirectUrl || null
+        redirectUrl: args.redirectUrl || null,
+        usid: args.usid || null
     };
 
     require('dw/system/Transaction').wrap(function () {
@@ -65,12 +66,13 @@ const saveData = (args) => {
 
 /**
  * set saved data from profile attribute
+ * @param {dw.customer.Profile} profileIn - customer profile
  * @returns {Object} plain javascript object
  */
-const getSavedData = () => {
+const getSavedData = (profileIn) => {
     var savedData = {};
     try {
-        var profile = customer.profile;
+        var profile = profileIn || customer.profile;
         var jsonData = Object.hasOwnProperty.call(profile.custom, 'pwdlessData')
             && profile.custom.pwdlessData ? profile.custom.pwdlessData : null;
         if (jsonData) {
@@ -84,7 +86,6 @@ const getSavedData = () => {
 
 /**
  * recreates basket from JSON string
- * @param {dw.system.Request} req - request object
  * @returns {Object} plain javascript object
  */
 const restoreData = () => {
@@ -93,7 +94,7 @@ const restoreData = () => {
         redirectUrl: null
     };
 
-    const savedData = getSavedData();
+    const savedData = getSavedData(customer.profile);
     if (!savedData || !Object.keys(savedData).length) {
         return results;
     }
@@ -131,6 +132,7 @@ const restoreData = () => {
 };
 
 module.exports = {
+    getSavedData: getSavedData,
     getSessionVars: getSessionVars,
     restoreData: restoreData,
     restoreSessionVars: restoreSessionVars,

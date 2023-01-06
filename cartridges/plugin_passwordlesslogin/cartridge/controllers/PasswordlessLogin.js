@@ -84,21 +84,22 @@ server.post(
             return next();
         }
 
-        // save session data to profile custom attribute
-        try {
-            var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
-            if (passwordlessCustomer && passwordlessCustomer.profile) {
-                restoreDataHelpers.saveData({
-                    profile: passwordlessCustomer.profile,
-                    redirectUrl: redirectUrl
-                });
-            }
-        } catch (ex) {
-            Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
-        }
-
         const authResult = scapiModel.authPasswordlessCustomer(login);
         if (authResult.success) {
+            // save session data to profile custom attribute
+            try {
+                var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
+                if (passwordlessCustomer && passwordlessCustomer.profile) {
+                    restoreDataHelpers.saveData({
+                        usid: authResult.usid || null,
+                        profile: passwordlessCustomer.profile,
+                        redirectUrl: redirectUrl
+                    });
+                }
+            } catch (ex) {
+                Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+            }
+
             res.json({
                 success: true,
                 receivedMsgHeading: receivedMsgHeading,
@@ -187,6 +188,7 @@ server.use('Login',
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
 
         var token = req.querystring.token || req.querystring.Token || null;
+        var usid = req.querystring.usid || null;
         var errorMessage = Resource.msg('error.passwordless.login.failure', 'login', null);
 
         // error out if token is not present
@@ -197,8 +199,18 @@ server.use('Login',
             return next();
         }
 
+        // if user session ID (usid) is not passed, see if we can get the usid from the refresh cookie
+        // NOTE: we can not refresh a guest token if "authorizePasswordlessCustomer"
+        // has already executed using the same usid so this will most likely fail
+        if (!usid) {
+            var usidResult = helpers.getUsidFromRefreshCookie();
+            if (usidResult && usidResult.usid) {
+                usid = usidResult.usid;
+            }
+        }
+
         // call SCAPI for access token
-        const authResult = scapiModel.getPasswordlessAccessToken(token);
+        const authResult = scapiModel.getPasswordlessAccessToken(token, usid);
         if (!authResult || !authResult.accessToken) {
             res.render('/error', {
                 message: errorMessage
@@ -206,13 +218,12 @@ server.use('Login',
             return next();
         }
 
-        // exchange JWT into a new session dwsid
-        const jwtResult = scapiModel.getSessionBridge(authResult.accessToken, req.remoteAddress);
+        // merge guest user basket with registered user's basket
+        scapiModel.mergeBasket(authResult.accessToken);
 
-        // add the cookies to the current response object
-        if (jwtResult.success && jwtResult.cookies) {
-            helpers.addCookiesToResponse(jwtResult.cookies, res.base);
-        } else {
+        // exchange JWT into a new session dwsid
+        var sessionBridgeResult = helpers.executeSessionBridge(res.base, req, authResult.accessToken);
+        if (!sessionBridgeResult || !sessionBridgeResult.success) {
             res.render('/error', {
                 message: errorMessage
             });
