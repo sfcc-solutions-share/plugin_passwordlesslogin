@@ -143,8 +143,7 @@ async function upsertSLASClient({ env, logger, vars }) {
                     emailAddress: process.env.SFCC_SLAS_TENANT_EMAIL || 'admin@salesforce.com'
                 });
             } else {
-                logger.debug(e);
-                logger.warn('Unable to manage SLAS client automatically');
+                logger.warn(`Unable to manage SLAS client automatically: ${e.message}`);
                 return;
             }
         }
