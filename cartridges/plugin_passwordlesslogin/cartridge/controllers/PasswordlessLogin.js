@@ -1,8 +1,25 @@
 'use strict';
 
 const server = require('server');
-
 const csrfProtection = require('*/cartridge/scripts/middleware/csrf');
+
+/**
+ * creates error response based on source
+ * @param {string} source - the source of the request (form or select-modal)
+ * @param {string} errorMessage - error message
+ * @returns {Object} error response based on source
+ */
+const createErrorResponse = (source, errorMessage) => {
+    const errResp = { success: false };
+    if (source === 'form') {
+        errResp.fields = {
+            loginEmail: errorMessage
+        };
+        return errResp;
+    }
+    errResp.error = [errorMessage];
+    return errResp;
+};
 
 /**
  * PasswordlessLogin-Auth : PasswordlessLogin-Auth endpoint will render the shopper's account page. Once a shopper logs in they will see is a dashboard that displays profile, address, payment and order information.
@@ -36,15 +53,12 @@ server.post(
 
         var email = req.form.loginEmail;
         var login = req.form.login || null;
+        var source = req.form.source || 'form';
         var reentryEndpoint = req.querystring.reentryEndpoint || 1;
         var profiles = [];
 
         if (!login && (!email || !helpers.validateEmail(email))) {
-            res.json({
-                fields: {
-                    loginEmail: Resource.msg('error.message.passwordlesslogin.form', 'login', null)
-                }
-            });
+            res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.form', 'login', null)));
             return next();
         }
 
@@ -76,11 +90,7 @@ server.post(
 
         // error if login has not been set
         if (!login) {
-            res.json({
-                fields: {
-                    loginEmail: Resource.msg('error.message.passwordlesslogin.auth', 'login', null)
-                }
-            });
+            res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.auth', 'login', null)));
             return next();
         }
 
@@ -108,11 +118,7 @@ server.post(
                 redirectUrl: redirectUrl
             });
         } else {
-            res.json({
-                fields: {
-                    loginEmail: Resource.msg('error.message.passwordlesslogin.auth', 'login', null)
-                }
-            });
+            res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.auth', 'login', null)));
         }
         return next();
     }
