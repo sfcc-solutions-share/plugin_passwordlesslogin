@@ -59,6 +59,8 @@ const importServiceDefinitions = async ({ env, logger, helpers, vars }) => {
         PASSWORDLESS_SERVICES({
             slasPrivateClientId: vars.pwdlessClientID,
             slasPrivateClientSecret: vars.pwdlessClientSecret,
+            slasPublicClientId: vars.slasPublicClientId,
+            isSlasPluginEnabled: vars.isSlasPluginEnabled,
             shortCode: env.shortCode,
             orgId: vars.orgID
         })
@@ -79,6 +81,7 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
     logger.info(`${SCRIPT_NAME} Updating site preferences on: ${vars.siteId}`);
     await updateSitePreferences({ env, logger }, [vars.siteId], PWDLESS_LOGIN.SITE_PREF_GROUP, {
         c_enablePasswordlessLogin: true,
+        c_isSlasPluginEnabled: vars.isSlasPluginEnabled,
         c_ocapiSessionBridgeURI_SLAS: `https://${env.server}/s/${vars.siteId}/dw/shop/v22_4/sessions`,
         c_redirectURI_SLAS: `https://${env.server}/on/demandware.store/Sites-${vars.siteId}-Site/default/SLASCallback-RetrieveCode`
     });
@@ -131,24 +134,37 @@ const SHOP_API = (clientId) => ({
     ]
 });
 
-const PASSWORDLESS_SERVICES = ({ slasPrivateClientId, slasPrivateClientSecret, shortCode, orgId }) => `<?xml version="1.0" encoding="UTF-8"?>
-    <services xmlns="http://www.demandware.com/xml/impex/services/2014-09-26">
-        <service-credential service-credential-id="sfcc-slas-auth-cred">
+const getSlasAuthService = ({ slasPrivateClientId, slasPrivateClientSecret, slasPublicClientId, isSlasPluginEnabled, shortCode, orgId }) => {
+    if (!isSlasPluginEnabled && slasPrivateClientId && slasPrivateClientSecret) {
+        return `<service-credential service-credential-id="sfcc-slas-auth-cred">
             <url>https://${shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${orgId}/oauth2</url>
             <user-id>${slasPrivateClientId}</user-id>
             <password><![CDATA[${slasPrivateClientSecret}]]></password>
-        </service-credential>
+        </service-credential>`;
+    }
+    if (isSlasPluginEnabled && slasPublicClientId) {
+        return `<service-credential service-credential-id="sfcc-slas-auth-cred">
+            <url>https://${shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${orgId}/oauth2</url>
+            <user-id>${slasPublicClientId}</user-id>
+            <password/>
+        </service-credential>`;
+    }
+    return '';
+};
 
+const PASSWORDLESS_SERVICES = (config) => `<?xml version="1.0" encoding="UTF-8"?>
+    <services xmlns="http://www.demandware.com/xml/impex/services/2014-09-26">
+        ${getSlasAuthService(config)}
         <service-credential service-credential-id="sfcc-slas-scapi-cred-baskets">
-            <url>https://${shortCode}.api.commercecloud.salesforce.com/checkout/shopper-baskets/v1/organizations/${orgId}</url>
+            <url>https://${config.shortCode}.api.commercecloud.salesforce.com/checkout/shopper-baskets/v1/organizations/${config.orgId}</url>
             <user-id/>
             <password/>
         </service-credential>
 
         <service-credential service-credential-id="sfcc-slas-scapi-passwordless-cred">
-            <url>https://${shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${orgId}/oauth2/passwordless</url>
-            <user-id>${slasPrivateClientId}</user-id>
-            <password><![CDATA[${slasPrivateClientSecret}]]></password>
+            <url>https://${config.shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${config.orgId}/oauth2/passwordless</url>
+            <user-id>${config.slasPrivateClientId}</user-id>
+            <password><![CDATA[${config.slasPrivateClientSecret}]]></password>
         </service-credential>
 
         <service-profile service-profile-id="sfcc-slas-auth-http">

@@ -106,10 +106,10 @@ async function upsertSLASClient({ env, logger, vars }) {
         var redirectUris = [];
         logger.debug(`Adding channels ${siteIDs}`);
         for (const siteId of siteIDs) {
+            redirectUris.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/default/SLASCallback-RetrieveCode`);
             const localeIds = await getLocaleIds({ env, logger }, siteId);
             localeIds.forEach((localeId) => {
                 callbackUris.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/${localeId}/PasswordlessLogin-Callback`);
-                redirectUris.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/${localeId}/SLASCallback-RetrieveCode`);
             });
         }
 
