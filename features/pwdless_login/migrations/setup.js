@@ -1,10 +1,10 @@
 const path = require('path');
-
-const { getInstanceFeatureState } = require('@SalesforceCommerceCloud/b2c-tools/lib/features');
 const PWDLESS_LOGIN_META = 'pwdless_login_meta';
 
 module.exports = {
     beforeAll: async function ({ env, logger, helpers, vars }) {
+        const { siteArchiveExportJSON } = helpers;
+
         // init vars
         if (!vars.appliedSites) {
             vars.appliedSites = [];
@@ -25,14 +25,23 @@ module.exports = {
             }
         }
 
-        // if plugin_slas is in the cartridge path, see if we can get the public client ID from the feature
+        // if plugin_slas is in the cartridge path, see if we can get the public client ID from the sfcc-slas-auth-cred service credential
         if (vars.isSlasPluginEnabled) {
-            const featureState = await getInstanceFeatureState(env);
-            if (featureState && featureState.features) {
-                const slasFeature = featureState.features.find((f) => f.featureName === 'Plugin SLAS');
-                if (slasFeature && slasFeature.vars && slasFeature.vars.slasClientID) {
-                    vars.slasPublicClientId = slasFeature.vars.slasClientID;
+            // get site export archive
+            try {
+                logger.info('Exporting services');
+                var archive = await siteArchiveExportJSON(env, { global_data: { services: true } });
+                var document = archive.get('services.xml');
+                var serviceCredentials = document.services && document.services['service-credential'] ? document.services['service-credential'] : [];
+                if (serviceCredentials && serviceCredentials.length) {
+                    var slasAuthCred = serviceCredentials.find((cred) => cred.$['service-credential-id'] === 'sfcc-slas-auth-cred');
+                    if (slasAuthCred && slasAuthCred['user-id'].length && slasAuthCred['user-id'][0]) {
+                        logger.info(`Setting slasPublicClientId to ${slasAuthCred['user-id'][0]}`);
+                        vars.slasPublicClientId = slasAuthCred['user-id'][0];
+                    }
                 }
+            } catch (e) {
+                logger.debug(e);
             }
         }
 
