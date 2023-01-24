@@ -87,11 +87,15 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
     });
 
     // update cartridge paths
-    await addToSiteCartridgePath({ env, logger }, PWDLESS_LOGIN.CARTRIDGE_NAME, vars.siteId, {
+    var cartridgePathReqData = {
         name: PWDLESS_LOGIN.CARTRIDGE_NAME,
         position: 'before',
         target: 'app_storefront_base'
-    });
+    };
+    if (vars.isSlasPluginEnabled) {
+        cartridgePathReqData.target = 'plugin_slas';
+    }
+    await addToSiteCartridgePath({ env, logger }, PWDLESS_LOGIN.CARTRIDGE_NAME, vars.siteId, cartridgePathReqData);
 };
 
 /**
