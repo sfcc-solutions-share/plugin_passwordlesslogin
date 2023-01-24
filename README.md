@@ -81,8 +81,12 @@ When the guest JWT access token is decoded, it will contain a `gsid` and `usid` 
     - The `usid` value returned from the guest [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken) response should be passed as the `usid` key.
 3. [getPasswordLessAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getPasswordLessAccessToken)
    - The `usid` value returned from the guest [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken) response should be passed as the `usid` key.
-4. [mergeBasket](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-baskets?meta=mergeBasket)
-5. [Session Bridge](https://documentation.b2c.commercecloud.salesforce.com/DOC1/topic/com.demandware.dochelp/OCAPI/current/shop/Resources/Sessions.html) - exchanges a valid JWT returned from `getPasswordLessAccessToken` into a new session (`dwsid`)
+4. [mergeBasket](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-baskets?meta=mergeBasket): Merge data from the guest shopper's basket into the current shopper's active basket and delete the previous shopper's basket.
+5. [Session Bridge](https://documentation.b2c.commercecloud.salesforce.com/DOC1/topic/com.demandware.dochelp/OCAPI/current/shop/Resources/Sessions.html): Exchanges a valid JWT returned from `getPasswordLessAccessToken` into a new session (`dwsid`)
+6. [refreshToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken): To obtain a refresh token for longer duration times, you will want to call `oauth2/token` using the _same_ client ID you used in step 1 to obtain the guest access token. Ref: [~lines 160-172](https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin/blob/main/cartridges/plugin_passwordlesslogin/cartridge/scripts/util/scapiServiceFactory.js#L160). When refreshing the access token with a private client ID and client secret the refresh token is not regenerated. However, when refreshing the access token with a public client ID, the refresh token is always regenerated. The old refresh token is voided with every refresh call, so the refresh token on the client needs to be replaced to always store the new refresh token.
+   - > **Note**: Refresh tokens for registered customers are only implemented if `plugin_slas` is enabled.
+   - If using a _**public**_ SLAS client ID (i.e.: `plugin_slas`), you will pass `client_id` in the body of the request and remove the Authorization header.
+   - If using a _**private**_ SLAS client ID, the Authorization Header will use Basic authentication with a base64-encoded string composed of the private client ID and client secret, separated by a colon (`:`): `BASIC clientId:clientSecret`.
 
 ## Cartridge Installation
 
