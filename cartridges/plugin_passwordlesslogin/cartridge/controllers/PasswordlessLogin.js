@@ -190,8 +190,9 @@ server.use('Login',
     function (req, res, next) {
         const Resource = require('dw/web/Resource');
         const URLUtils = require('dw/web/URLUtils');
-        const scapiModel = require('*/cartridge/models/scapiModel');
+        const config = require('*/cartridge/scripts/config/SLASConfig');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
+        const scapiModel = require('*/cartridge/models/scapiModel');
 
         var token = req.querystring.token || req.querystring.Token || null;
         var usid = req.querystring.usid || null;
@@ -223,6 +224,20 @@ server.use('Login',
             });
             return next();
         }
+
+        // save refresh token if plugin_slas is enabled
+        if (config.IS_SLAS_PLUGIN_ENABLED && config.SAVE_REFRESH_TOKEN_ALWAYS && authResult.refreshToken) {
+            res.base.addHttpCookie(
+                helpers.createCookie(
+                    config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED,
+                    authResult.refreshToken,
+                    config.REFRESH_TOKEN_COOKIE_AGE
+                )
+            );
+        }
+
+        // remove guest user refresh token cookie as it is no longer needed
+        helpers.removeCookie(config.REFRESH_TOKEN_COOKIE_NAME_GUEST, res.base);
 
         // merge guest user basket with registered user's basket
         scapiModel.mergeBasket(authResult.accessToken);

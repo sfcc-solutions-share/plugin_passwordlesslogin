@@ -74,6 +74,9 @@ module.exports = {
         // The maximum age of this cookie. This must be less than the minimum age of a session (30 minutes) so that the guard is not active when the session expires.
         SESSION_GUARD_COOKIE_AGE: 30 * 60,
 
+        // refresh token cookie name for registered users
+        REFRESH_TOKEN_COOKIE_NAME_REGISTERED: 'cc-nx',
+
         // refresh token cookie name for guest users
         REFRESH_TOKEN_COOKIE_NAME_GUEST: 'cc-nx-g',
 
@@ -82,6 +85,9 @@ module.exports = {
 
         // The value for 'redirect_uri' parameter in guest and registered user login calls
         REDIRECT_URI: getSitePreference('redirectURI_SLAS'),
+
+        // The custom preference to always drop refresh token cookies in browser during registered user login
+        SAVE_REFRESH_TOKEN_ALWAYS: getSitePreference('saveRefreshToken_Always'),
 
         // controllers to exclude for guest login and token refresh
         CONTROLLERS_TO_EXCLUDE: [

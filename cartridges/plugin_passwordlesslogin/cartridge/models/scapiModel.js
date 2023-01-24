@@ -62,7 +62,8 @@ const ScapiModel = ({
         var result = {
             success: false,
             responseObject: null,
-            accessToken: null
+            accessToken: null,
+            refreshToken: null
         };
 
         try {
@@ -78,6 +79,7 @@ const ScapiModel = ({
                 result.success = true;
                 result.responseObject = serviceObject.responseObject;
                 result.accessToken = serviceObject.responseObject.access_token;
+                result.refreshToken = serviceObject.responseObject.refresh_token;
             }
         } catch (e) {
             Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
