@@ -59,6 +59,8 @@ const importServiceDefinitions = async ({ env, logger, helpers, vars }) => {
         PASSWORDLESS_SERVICES({
             slasPrivateClientId: vars.pwdlessClientID,
             slasPrivateClientSecret: vars.pwdlessClientSecret,
+            slasPublicClientId: vars.slasPublicClientId,
+            isSlasPluginEnabled: vars.isSlasPluginEnabled,
             shortCode: env.shortCode,
             orgId: vars.orgID
         })
@@ -79,15 +81,21 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
     logger.info(`${SCRIPT_NAME} Updating site preferences on: ${vars.siteId}`);
     await updateSitePreferences({ env, logger }, [vars.siteId], PWDLESS_LOGIN.SITE_PREF_GROUP, {
         c_enablePasswordlessLogin: true,
-        c_ocapiSessionBridgeURI_SLAS: `https://${env.server}/s/${vars.siteId}/dw/shop/v22_4/sessions`
+        c_isSlasPluginEnabled: vars.isSlasPluginEnabled,
+        c_ocapiSessionBridgeURI_SLAS: `https://${env.server}/s/${vars.siteId}/dw/shop/v22_4/sessions`,
+        c_redirectURI_SLAS: `https://${env.server}/on/demandware.store/Sites-${vars.siteId}-Site/default/SLASCallback-RetrieveCode`
     });
 
     // update cartridge paths
-    await addToSiteCartridgePath({ env, logger }, PWDLESS_LOGIN.CARTRIDGE_NAME, vars.siteId, {
+    var cartridgePathReqData = {
         name: PWDLESS_LOGIN.CARTRIDGE_NAME,
         position: 'before',
         target: 'app_storefront_base'
-    });
+    };
+    if (vars.isSlasPluginEnabled) {
+        cartridgePathReqData.target = 'plugin_slas';
+    }
+    await addToSiteCartridgePath({ env, logger }, PWDLESS_LOGIN.CARTRIDGE_NAME, vars.siteId, cartridgePathReqData);
 };
 
 /**
@@ -130,12 +138,37 @@ const SHOP_API = (clientId) => ({
     ]
 });
 
-const PASSWORDLESS_SERVICES = ({ slasPrivateClientId, slasPrivateClientSecret, shortCode, orgId }) => `<?xml version="1.0" encoding="UTF-8"?>
-    <services xmlns="http://www.demandware.com/xml/impex/services/2014-09-26">
-        <service-credential service-credential-id="sfcc-slas-scapi-passwordless-cred">
-            <url>https://${shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${orgId}/oauth2/passwordless</url>
+const getSlasAuthService = ({ slasPrivateClientId, slasPrivateClientSecret, slasPublicClientId, isSlasPluginEnabled, shortCode, orgId }) => {
+    if (!isSlasPluginEnabled && slasPrivateClientId && slasPrivateClientSecret) {
+        return `<service-credential service-credential-id="sfcc-slas-auth-cred">
+            <url>https://${shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${orgId}/oauth2</url>
             <user-id>${slasPrivateClientId}</user-id>
             <password><![CDATA[${slasPrivateClientSecret}]]></password>
+        </service-credential>`;
+    }
+    if (isSlasPluginEnabled && slasPublicClientId) {
+        return `<service-credential service-credential-id="sfcc-slas-auth-cred">
+            <url>https://${shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${orgId}/oauth2</url>
+            <user-id>${slasPublicClientId}</user-id>
+            <password/>
+        </service-credential>`;
+    }
+    return '';
+};
+
+const PASSWORDLESS_SERVICES = (config) => `<?xml version="1.0" encoding="UTF-8"?>
+    <services xmlns="http://www.demandware.com/xml/impex/services/2014-09-26">
+        ${getSlasAuthService(config)}
+        <service-credential service-credential-id="sfcc-slas-scapi-cred-baskets">
+            <url>https://${config.shortCode}.api.commercecloud.salesforce.com/checkout/shopper-baskets/v1/organizations/${config.orgId}</url>
+            <user-id/>
+            <password/>
+        </service-credential>
+
+        <service-credential service-credential-id="sfcc-slas-scapi-passwordless-cred">
+            <url>https://${config.shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${config.orgId}/oauth2/passwordless</url>
+            <user-id>${config.slasPrivateClientId}</user-id>
+            <password><![CDATA[${config.slasPrivateClientSecret}]]></password>
         </service-credential>
 
         <service-profile service-profile-id="sfcc-slas-auth-http">
@@ -148,6 +181,17 @@ const PASSWORDLESS_SERVICES = ({ slasPrivateClientId, slasPrivateClientSecret, s
             <cb-millis>10000</cb-millis>
         </service-profile>
 
+        <service service-id="sfcc-slas-auth">
+            <service-type>HTTPForm</service-type>
+            <enabled>true</enabled>
+            <log-prefix>sfcc-slas-auth</log-prefix>
+            <comm-log-enabled>true</comm-log-enabled>
+            <force-prd-enabled>false</force-prd-enabled>
+            <mock-mode-enabled>false</mock-mode-enabled>
+            <profile-id>sfcc-slas-auth-http</profile-id>
+            <credential-id>sfcc-slas-auth-cred</credential-id>
+        </service>
+
         <service service-id="sfcc-slas-ocapi-session-bridge">
             <service-type>HTTP</service-type>
             <enabled>true</enabled>
@@ -157,6 +201,17 @@ const PASSWORDLESS_SERVICES = ({ slasPrivateClientId, slasPrivateClientSecret, s
             <mock-mode-enabled>false</mock-mode-enabled>
             <profile-id>sfcc-slas-auth-http</profile-id>
             <credential-id/>
+        </service>
+
+        <service service-id="sfcc-slas-scapi-baskets">
+            <service-type>HTTP</service-type>
+            <enabled>true</enabled>
+            <log-prefix>sfcc-slas-scapi-baskets</log-prefix>
+            <comm-log-enabled>true</comm-log-enabled>
+            <force-prd-enabled>false</force-prd-enabled>
+            <mock-mode-enabled>false</mock-mode-enabled>
+            <profile-id>sfcc-slas-auth-http</profile-id>
+            <credential-id>sfcc-slas-scapi-cred-baskets</credential-id>
         </service>
 
         <service service-id="sfcc-slas-scapi-passwordless-login">

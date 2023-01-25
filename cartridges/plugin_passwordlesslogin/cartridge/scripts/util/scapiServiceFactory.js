@@ -5,6 +5,7 @@ const Logger = require('dw/system/Logger');
 
 /* Script Modules */
 const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
+const slasConfig = require('*/cartridge/scripts/config/SLASConfig');
 
 /* ***************************************************
  * private functions
@@ -12,12 +13,16 @@ const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
 
 const ScapiServiceFactory = {
     ACTIONS: {
+        ACCESS_TOKEN: 'ACCESS_TOKEN',
         AUTH_PWDLESS_CUSTOMER: 'AUTH_PWDLESS_CUSTOMER',
-        PWDLESS_ACCESS_TOKEN: 'PWDLESS_ACCESS_TOKEN',
-        OCAPI_SESSION_BRIDGE: 'OCAPI_SESSION_BRIDGE'
+        BASKET_MERGE: 'BASKET_MERGE',
+        OCAPI_SESSION_BRIDGE: 'OCAPI_SESSION_BRIDGE',
+        PWDLESS_ACCESS_TOKEN: 'PWDLESS_ACCESS_TOKEN'
     },
     PATHS: {
+        ACCESS_TOKEN: 'token',
         AUTH_PWDLESS_CUSTOMER: 'login',
+        BASKET_MERGE: 'baskets/actions/merge',
         PWDLESS_ACCESS_TOKEN: 'token'
     },
     CONTENT_TYPES: {
@@ -45,7 +50,7 @@ const ScapiServiceFactory = {
      * @returns {Object} the request container
      */
     buildPwdlessAuthCustomerRequestContainer: function (requestParams) {
-        return {
+        const requestContainer = {
             requestMethod: 'POST',
             action: ScapiServiceFactory.ACTIONS.AUTH_PWDLESS_CUSTOMER,
             path: ScapiServiceFactory.PATHS.AUTH_PWDLESS_CUSTOMER,
@@ -60,6 +65,12 @@ const ScapiServiceFactory = {
                 user_id: requestParams.loginId
             }
         };
+
+        if (requestParams.usid) {
+            requestContainer.data.usid = requestParams.usid;
+        }
+
+        return requestContainer;
     },
 
     /**
@@ -68,7 +79,7 @@ const ScapiServiceFactory = {
      * @returns {Object} the request container
      */
     buildPwdlessAccessTokenRequestContainer: function (requestParams) {
-        return {
+        const requestContainer = {
             requestMethod: 'POST',
             action: ScapiServiceFactory.ACTIONS.PWDLESS_ACCESS_TOKEN,
             path: ScapiServiceFactory.PATHS.PWDLESS_ACCESS_TOKEN,
@@ -81,6 +92,12 @@ const ScapiServiceFactory = {
                 pwdless_login_token: requestParams.token
             }
         };
+
+        if (requestParams.usid) {
+            requestContainer.data.usid = requestParams.usid;
+        }
+
+        return requestContainer;
     },
 
     /**
@@ -107,6 +124,77 @@ const ScapiServiceFactory = {
             requestContainer.headers[scapiConfig.CLIENT_IP_HEADER_NAME] = requestParams.ipAddress;
         }
         return requestContainer;
+    },
+
+    /**
+     * builds request container SLAS token calls
+     * used for the following:
+     *      a) guest access token using private client ID (passwordless login)
+     *      b) refresh token for private client ID (passwordless login)
+     *      c) refresh token for public client ID (if using combined with plugin_slas)
+     * @param {Object} requestParams request parameter object
+     * @returns {Object} the request container
+     */
+    buildSlasAccessTokenRequestContainer: function (requestParams) {
+        const ScapiServiceMgr = require('*/cartridge/scripts/services/scapiServiceMgr');
+
+        const requestContainer = {
+            requestMethod: 'POST',
+            action: ScapiServiceFactory.ACTIONS.ACCESS_TOKEN,
+            path: ScapiServiceFactory.PATHS.ACCESS_TOKEN,
+            headers: {
+                'Content-Type': ScapiServiceFactory.CONTENT_TYPES.FORM
+            },
+            data: {
+                channel_id: scapiConfig.SCAPI_CHANNEL_ID,
+                redirect_uri: slasConfig.REDIRECT_URI
+            }
+        };
+
+        if (Object.keys(requestParams).length) {
+            Object.keys(requestParams).forEach((key) => {
+                requestContainer.data[key] = requestParams[key];
+            });
+        }
+
+        /**
+            Auth should support
+                a) guest access token using private client ID: BASIC clientId:clientSecret
+                b) refresh token for private client ID: BASIC clientId:clientSecret
+                c) refresh token for public client ID: No Auth, include public client ID as param
+         */
+        if (scapiConfig.SLAS_CONFIGS.IS_SLAS_PLUGIN_ENABLED) {
+            requestContainer.authentication = 'NONE';
+
+            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.AUTH);
+            if (scapiService.configuration && scapiService.configuration.credential && scapiService.configuration.credential.user) {
+                requestContainer.data.client_id = scapiService.configuration.credential.user;
+            }
+        }
+
+        return requestContainer;
+    },
+
+    /**
+     * builds request container for SCAPI merge baskets call
+     @param {string} accessToken - customer's JWT access token
+     * @returns {Object} the request container
+     */
+    buildMergeBasketRequestContainer: function (accessToken) {
+        return {
+            requestMethod: 'POST',
+            action: ScapiServiceFactory.ACTIONS.BASKET_MERGE,
+            path: ScapiServiceFactory.PATHS.BASKET_MERGE,
+            headers: {
+                'Content-Type': ScapiServiceFactory.CONTENT_TYPES.JSON,
+                Authorization: 'Bearer ' + accessToken
+            },
+            params: {
+                siteId: scapiConfig.SCAPI_CHANNEL_ID,
+                createDestinationBasket: 'true',
+                productItemMergeMode: 'sum_quantities'
+            }
+        };
     }
 };
 

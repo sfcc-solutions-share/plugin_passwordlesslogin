@@ -30,7 +30,7 @@ module.exports = {
                 url: form.attr('action'),
                 type: 'post',
                 dataType: 'json',
-                data: form.serialize(),
+                data: form.serialize() + '&source=form',
                 success: function (data) {
                     form.spinner().stop();
                     if (!data.success) {
@@ -51,6 +51,7 @@ module.exports = {
         $(document).on('click', '.btn-pwdless-select-login', function (e) {
             e.preventDefault();
             var form = $('.passwordless-form');
+            $('.alert', form).remove();
             $.spinner().start();
             $.ajax({
                 url: $(this).attr('href'),
@@ -58,7 +59,8 @@ module.exports = {
                 dataType: 'json',
                 data: {
                     login: $(this).data('login'),
-                    csrf_token: $('input[name="csrf_token"]', form).val()
+                    csrf_token: $('input[name="csrf_token"]', form).val(),
+                    source: 'select-modal'
                 },
                 success: function (data) {
                     $.spinner().stop();

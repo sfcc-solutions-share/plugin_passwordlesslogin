@@ -1,5 +1,7 @@
 'use strict';
 
+/* globals response */
+
 /**
  * Parse passwordless login callback post
  * @param {dw.system.Request} req - request object
@@ -91,11 +93,18 @@ const sendPasswordlessLoginEmail = (email, passwordlessToken, passwordlessCustom
     const Site = require('dw/system/Site');
     const URLUtils = require('dw/web/URLUtils');
     const emailHelpers = require('*/cartridge/scripts/helpers/emailHelpers');
+    const restoreDataHelpers = require('*/cartridge/scripts/helpers/restoreDataHelpers');
+
+    var url = URLUtils.https('PasswordlessLogin-Login', 'token', passwordlessToken);
+    const savedData = restoreDataHelpers.getSavedData(passwordlessCustomer.profile);
+    if (savedData && savedData.usid) {
+        url = url.append('usid', savedData.usid);
+    }
 
     var objectForEmail = {
         passwordlessToken: passwordlessToken,
         firstName: passwordlessCustomer ? passwordlessCustomer.profile.firstName : null,
-        url: URLUtils.https('PasswordlessLogin-Login', 'token', passwordlessToken),
+        url: url,
         passwordlessCustomer: passwordlessCustomer
     };
 
@@ -144,9 +153,167 @@ const addCookiesToResponse = (cookieStrings, res) => {
     });
 };
 
+/**
+ * Creates the cookie
+ * @param {string} name - cookie to be created
+ * @param {string} value - refresh_token to be set as value
+ * @param {string} age - age of the cookie
+ * @returns {{dw.web.Cookie}} - new persistent cookie
+ */
+function createCookie(name, value, age) {
+    const Cookie = require('dw/web/Cookie');
+    var newCookie = new Cookie(name, value);
+    newCookie.setHttpOnly(false); // set as required for PWA hybrid solution
+    newCookie.setSecure(true);
+    newCookie.setMaxAge(age);
+    newCookie.setPath('/');
+    return newCookie;
+}
+
+/**
+ * Retrieves cookie
+ * @param {string}name - cookie to retrieve
+ * @returns {dw.web.Cookie} retrieved cookie
+ */
+const getCookie = (name) => {
+    var cookie;
+    var cookies = request.getHttpCookies();
+    var cookieCount = cookies.getCookieCount();
+    for (var i = 0; i < cookieCount; i++) {
+        if (name === cookies[i].getName()) {
+            cookie = cookies[i];
+            break;
+        }
+    }
+    return cookie;
+};
+
+/**
+ * Removes cookie
+ * @param {string} name - cookie to be removed
+ * @param {dw.system.Response} resp - response object
+ */
+function removeCookie(name, resp) {
+    var cookies = request.getHttpCookies();
+    var cookieCount = cookies.getCookieCount();
+    for (var i = 0; i < cookieCount; i++) {
+        if (name === cookies[i].getName()) {
+            var cookie = cookies[i];
+            cookie.value = '';
+            cookie.setMaxAge(0);
+            cookie.setPath('/');
+            resp.addHttpCookie(cookie);
+            break;
+        }
+    }
+}
+
+/**
+ *  Check if the request URI is valid to be considered for guest login or registered user's token refresh
+ *  @param {{string}}requestURI - the request URI
+ *  @returns {{boolean}} indicating if the request URI is valid for guest login
+ */
+const isValidRequestURI = (requestURI) => {
+    const excludedURIs = require('*/cartridge/scripts/config/SLASConfig').CONTROLLERS_TO_EXCLUDE;
+    for (var i = 0; i < excludedURIs.length; i++) {
+        if (requestURI.indexOf(excludedURIs[i]) !== -1) {
+            return false;
+        }
+    }
+    return true;
+};
+
+/**
+ * saves session guard and refresh token cookie
+ * @param {Object} res - response object
+ * @param {string} refreshTokenName - refresh token name
+ * @param {string} refreshToken - refresh token value
+ */
+const saveRefreshCookie = (res, refreshTokenName, refreshToken) => {
+    const config = require('*/cartridge/scripts/config/SLASConfig');
+
+    // save the session guard cookie
+    res.addHttpCookie(createCookie(config.SESSION_GUARD_COOKIE_NAME, 1, config.SESSION_GUARD_COOKIE_AGE));
+
+    // save updated refresh token
+    res.addHttpCookie(createCookie(refreshTokenName, refreshToken, config.REFRESH_TOKEN_COOKIE_AGE));
+};
+
+/**
+ * exchange JWT into a new session dwsid
+ * @param {Object} res - response object
+ * @param {Object} req - request object
+ * @param {string} accessToken - SLAS access token
+ * @returns {Object} results object
+ */
+const executeSessionBridge = (res, req, accessToken) => {
+    const Request = require('dw/system/Request');
+    const scapiModel = require('*/cartridge/models/scapiModel');
+
+    const result = { success: false };
+    if (!accessToken) return result;
+
+    // exchange JWT into a new session dwsid
+    var remoteAddress = req instanceof Request ? req.httpRemoteAddress : req.remoteAddress;
+    const jwtResult = scapiModel.getSessionBridge(accessToken, remoteAddress);
+
+    // add the cookies to the current response object
+    if (jwtResult.success && jwtResult.cookies) {
+        addCookiesToResponse(jwtResult.cookies, res);
+        return jwtResult;
+    }
+
+    require('dw/system/Logger').error('Exception: Could not establish session using session bridge, check the service response');
+    return result;
+};
+
+/**
+ * get usid from guest refresh token if cookie is present
+ * @returns {Object} javascript results object
+ */
+const getUsidFromRefreshCookie = () => {
+    const slasConfig = require('*/cartridge/scripts/config/SLASConfig');
+    const scapiModel = require('*/cartridge/models/scapiModel');
+
+    const result = { usid: null };
+    const guestRefreshTokenCookie = getCookie(slasConfig.REFRESH_TOKEN_COOKIE_NAME_GUEST);
+    if (!guestRefreshTokenCookie || !guestRefreshTokenCookie.value) {
+        return result;
+    }
+
+    const refreshTokenResult = scapiModel.getSLASUserAccessToken({
+        refresh_token: guestRefreshTokenCookie.value,
+        grant_type: slasConfig.GRANT_TYPE_REFRESH_TOKEN
+    });
+    if (refreshTokenResult
+        && refreshTokenResult.responseObject
+        && refreshTokenResult.responseObject.usid
+        && refreshTokenResult.responseObject.refresh_token) {
+        // save updated refresh token
+        response.addHttpCookie(
+            createCookie(
+                slasConfig.REFRESH_TOKEN_COOKIE_NAME_GUEST,
+                refreshTokenResult.responseObject.refresh_token,
+                slasConfig.REFRESH_TOKEN_COOKIE_AGE
+            )
+        );
+
+        result.usid = refreshTokenResult.responseObject.usid;
+    }
+
+    return result;
+};
+
 module.exports = {
     addCookiesToResponse: addCookiesToResponse,
+    createCookie: createCookie,
+    executeSessionBridge: executeSessionBridge,
+    getCookie: getCookie,
+    getUsidFromRefreshCookie: getUsidFromRefreshCookie,
+    removeCookie: removeCookie,
+    isValidRequestURI: isValidRequestURI,
     parsePasswordlessLoginCallback: parsePasswordlessLoginCallback,
+    saveRefreshCookie: saveRefreshCookie,
     searchProfiles: searchProfiles,
     sendPasswordlessLoginEmail: sendPasswordlessLoginEmail,
     validateEmail: validateEmail
