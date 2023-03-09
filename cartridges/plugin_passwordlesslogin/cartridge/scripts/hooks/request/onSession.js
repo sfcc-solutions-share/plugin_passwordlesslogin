@@ -44,7 +44,7 @@ function isSessionGuardActive() {
  * @returns {dw/system/Status} status - return status
  */
 exports.onSession = function () {
-    var isStorefrontSession = session && session.customer;
+    var isStorefrontSession = !!(session && session.userName === 'storefront');
     var isNotRegisteredUser = !session.customer.profile;
     var isGetRequest = request.httpMethod === 'GET';
     var isSlasPluginEnabled = config.IS_SLAS_PLUGIN_ENABLED;
