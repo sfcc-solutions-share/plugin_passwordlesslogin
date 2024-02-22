@@ -20,6 +20,42 @@ const parsePasswordlessLoginCallback = (req) => {
 };
 
 /**
+ * Validates the callback from the passwordless login
+ * @param {Object} parsedBody - the parsed request object
+ * @param {string} secretKey - a secret key that must be present in the querystring of the request
+ * @returns {Object} results object
+ */
+const validateCallback = (parsedBody, secretKey) => {
+    const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
+    const CustomerMgr = require('dw/customer/CustomerMgr');
+
+    const email = parsedBody.email_id || null;
+    const login = parsedBody.login_id || null;
+    const token = parsedBody.token || null;
+    const customerId = parsedBody.customer_id || null;
+    const pwdlessCustomer = CustomerMgr.getCustomerByLogin(login);
+
+    // check that secret key is valid
+    const isSecretKeyValid = secretKey && decodeURIComponent(secretKey) === scapiConfig.CALLBACK_SECRET_KEY;
+
+    // check that the token contains only digits
+    const isTokenValid = token && /^\d+$/.test(token);
+
+    const success = !!(isSecretKeyValid && isTokenValid && email && customerId
+        && pwdlessCustomer
+        && pwdlessCustomer.profile
+        && String(pwdlessCustomer.profile.email).toLowerCase() === String(email).toLowerCase()
+        && pwdlessCustomer.ID === customerId);
+
+    return {
+        success,
+        email,
+        token,
+        pwdlessCustomer
+    };
+};
+
+/**
  * Checks if the email value entered is correct format
  * @param {string} email - email string to check if valid
  * @returns {boolean} Whether email is valid
@@ -305,16 +341,17 @@ const getUsidFromRefreshCookie = () => {
 };
 
 module.exports = {
-    addCookiesToResponse: addCookiesToResponse,
-    createCookie: createCookie,
-    executeSessionBridge: executeSessionBridge,
-    getCookie: getCookie,
-    getUsidFromRefreshCookie: getUsidFromRefreshCookie,
-    removeCookie: removeCookie,
-    isValidRequestURI: isValidRequestURI,
-    parsePasswordlessLoginCallback: parsePasswordlessLoginCallback,
-    saveRefreshCookie: saveRefreshCookie,
-    searchProfiles: searchProfiles,
-    sendPasswordlessLoginEmail: sendPasswordlessLoginEmail,
-    validateEmail: validateEmail
+    addCookiesToResponse,
+    createCookie,
+    executeSessionBridge,
+    getCookie,
+    getUsidFromRefreshCookie,
+    removeCookie,
+    isValidRequestURI,
+    parsePasswordlessLoginCallback,
+    saveRefreshCookie,
+    searchProfiles,
+    sendPasswordlessLoginEmail,
+    validateCallback,
+    validateEmail
 };

@@ -135,18 +135,14 @@ server.post(
 server.post('Callback',
     server.middleware.https,
     function (req, res, next) {
-        const CustomerMgr = require('dw/customer/CustomerMgr');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
 
         var parsedBody = helpers.parsePasswordlessLoginCallback(req);
-        var email = parsedBody.email_id;
-        var login = parsedBody.login_id;
-        var token = parsedBody.token;
-        var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
-        var success = false;
+        var secretKey = req.querystring.key || null;
+        var { success, token, email, pwdlessCustomer } = helpers.validateCallback(parsedBody, secretKey);
 
-        if (token && email) {
-            helpers.sendPasswordlessLoginEmail(email, token, passwordlessCustomer);
+        if (success) {
+            helpers.sendPasswordlessLoginEmail(email, token, pwdlessCustomer);
             success = true;
         }
 

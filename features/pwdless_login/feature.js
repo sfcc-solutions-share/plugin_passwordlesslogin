@@ -194,7 +194,8 @@ async function deleteSLASClient({ env, logger, vars }) {
 module.exports = {
     featureName: 'Passwordless Login',
     secretVars: [
-        'pwdlessClientSecret'
+        'pwdlessClientSecret',
+        'pwdlessLoginCallbackSecretKey'
     ],
 
     /**
@@ -255,7 +256,16 @@ module.exports = {
             },
             {
                 name: 'pwdlessClientSecret',
-                message: 'SLAS Private Client Secret?'
+                message: 'SLAS Private Client Secret?',
+                type: 'password',
+                mask: '*'
+            },
+            {
+                name: 'pwdlessLoginCallbackSecretKey',
+                message: 'Passwordless Login Callback Secret Key (user generated)?',
+                default: uuid4().replace(/-/g, ''),
+                type: 'password',
+                mask: '*'
             },
             {
                 name: 'orgID',

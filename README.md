@@ -368,10 +368,11 @@ To configure the custom preferences, you will need the following configuration v
 To update your configuration, follow these steps:
 
 1. Go to **Merchant Tools** > **Site Preferences** > **Custom Preferences** > **Passwordless Login**.
-2. Set **Enable Passwordless Login** to **Yes**.
-3. Set **SFCC OCAPI Session Bridge URI** to `https://{hostName}/s/{siteId}/dw/shop/{ocapiVersion}/sessions`, replacing `{hostName}`, `{siteId}`, and `{ocapiVersion}` with the hostname, site ID, and OCAPI version, respectively.
-4. Set **Plugin SLAS Enabled?** to **Yes** if you are using this cartridge in combination with the `plugin_slas` cartridge.
-5. Set **Redirect URI - SLAS Login** to the redirect URI you previously configured (e.g: `https://{hostName}/on/demandware.store/Sites-{siteId}-Site/default/SLASCallback-RetrieveCode`)
+2. Set **Enable Passwordless Login** (`enablePasswordlessLogin`) to **Yes**.
+3. Set **SFCC OCAPI Session Bridge URI** (`ocapiSessionBridgeURI_SLAS`) to `https://{hostName}/s/{siteId}/dw/shop/{ocapiVersion}/sessions`, replacing `{hostName}`, `{siteId}`, and `{ocapiVersion}` with the hostname, site ID, and OCAPI version, respectively.
+4. Set **Plugin SLAS Enabled?** (`isSlasPluginEnabled`) to **Yes** if you are using this cartridge in combination with the `plugin_slas` cartridge.
+5. Set **Redirect URI - SLAS Login** (`redirectURI_SLAS`) to the redirect URI you previously configured (e.g: `https://{hostName}/on/demandware.store/Sites-{siteId}-Site/default/SLASCallback-RetrieveCode`)
+6. Set **Passwordless Login Callback Secret Key** (`passwordlessLoginCallbackSecretKey`). This key is appended to the call back URL as a querystring parameter. It is used to verify the authenticity of the callback request.
 
 #### Enable IP/Geolocation tracking
 

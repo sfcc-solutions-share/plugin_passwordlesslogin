@@ -34,6 +34,8 @@ const getCurrentLocale = () => {
     return locale.toLowerCase().replace('_', '-');
 };
 
+const CALLBACK_SECRET_KEY = getSitePreference('passwordlessLoginCallbackSecretKey');
+
 module.exports = {
     SERVICE_IDS: {
         AUTH: 'sfcc-slas-auth',
@@ -46,7 +48,8 @@ module.exports = {
     PWDLESS_LOGIN_GRANT_TYPE: 'client_credentials',
     PWDLESS_LOGIN_HINT: 'pwdless_login',
     PWDLESS_LOGIN_MODE: 'callback',
-    PWDLESS_LOGIN_CALLBACK_URI: require('dw/web/URLUtils').https('PasswordlessLogin-Callback').toString(),
+    CALLBACK_SECRET_KEY: CALLBACK_SECRET_KEY,
+    PWDLESS_LOGIN_CALLBACK_URI: require('dw/web/URLUtils').https('PasswordlessLogin-Callback', 'key', CALLBACK_SECRET_KEY).toString(),
     OCAPI_SESSION_BRIDGE_URI_SLAS: getSitePreference('ocapiSessionBridgeURI_SLAS'),
 
     // The header name set in Customer CDN settings -> Client IP Header Name. Allows B2C to retrieve the client IP during session bridging.
