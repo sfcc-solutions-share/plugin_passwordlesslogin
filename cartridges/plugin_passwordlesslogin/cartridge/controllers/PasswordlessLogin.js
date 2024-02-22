@@ -142,10 +142,11 @@ server.post('Callback',
         var email = parsedBody.email_id;
         var login = parsedBody.login_id;
         var token = parsedBody.token;
+        var customer_id = parsedBody.customer_id;
         var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
         var success = false;
 
-        if (token && email) {
+        if (token && email && customer_id == passwordlessCustomer.ID) {
             helpers.sendPasswordlessLoginEmail(email, token, passwordlessCustomer);
             success = true;
         }
