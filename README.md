@@ -418,6 +418,7 @@ Below is a checklist to help troubleshoot potential issues.
 4. [ ] Ensure your Private **Client ID** and **Client Secret** have been set in your [service credentials](#update-service-credentials).
 5. [ ] Temporarily remove storefront password protection on your site. This is required in order for the POST callback to work.
    - **Administration** > **Sites** > **Manage Sites** > Click on Site Name (ex: `RefArch`) > **Site Status** tab > Site Status = **Online**
+6. [ ] Ensure **Passwordless Login Callback Secret Key** (`passwordlessLoginCallbackSecretKey`) site preference has been set. This key is appended to the call back URL as a querystring parameter. It is used to [verify the authenticity](https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin/blob/main/cartridges/plugin_passwordlesslogin/cartridge/scripts/helpers/passwordlessLoginHelpers.js#L39) of the callback request.
 
 ## Contributing
 
