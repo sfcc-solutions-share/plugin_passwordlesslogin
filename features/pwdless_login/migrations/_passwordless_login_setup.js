@@ -81,6 +81,7 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
     logger.info(`${SCRIPT_NAME} Updating site preferences on: ${vars.siteId}`);
     await updateSitePreferences({ env, logger }, [vars.siteId], PWDLESS_LOGIN.SITE_PREF_GROUP, {
         c_enablePasswordlessLogin: true,
+        c_passwordlessLoginCallbackSecretKey: vars.pwdlessLoginCallbackSecretKey,
         c_isSlasPluginEnabled: vars.isSlasPluginEnabled,
         c_ocapiSessionBridgeURI_SLAS: `https://${env.server}/s/${vars.siteId}/dw/shop/v22_4/sessions`,
         c_redirectURI_SLAS: `https://${env.server}/on/demandware.store/Sites-${vars.siteId}-Site/default/SLASCallback-RetrieveCode`
@@ -108,10 +109,11 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
  * @return {Promise<void>}
  */
 module.exports = async function ({ env, logger, helpers, vars }) {
-    if (!vars.pwdlessClientID || !vars.pwdlessClientSecret || !env.shortCode || !vars.orgID) {
+    if (!vars.pwdlessClientID || !vars.pwdlessClientSecret || !vars.pwdlessLoginCallbackSecretKey || !env.shortCode || !vars.orgID) {
         logger.error(`${SCRIPT_NAME} Could not continue missing at least 1 of the below environment variables.\n
             SFCC_VARS__pwdlessClientID\n
             SFCC_VARS__pwdlessClientSecret\n
+            SFCC_VARS__pwdlessLoginCallbackSecretKey\n
             SFCC_SHORT_CODE\n
             SFCC_ORGANIZATION_ID`);
     } else {
