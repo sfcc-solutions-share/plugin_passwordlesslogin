@@ -152,6 +152,32 @@ async function upsertSLASClient({ env, logger, vars }) {
                 return;
             }
         }
+
+        logger.info(`Updating SLAS client ${clientID}...`);
+        try {
+            let resp = await env.scapi.get(`shopper/auth-admin/v1/tenants/${tenant}/clients/${clientID}`);
+            var existingRedirects = resp.data.redirectUri.split('|');
+            existingRedirects.forEach((r) => {
+                if (!client.redirectUri.includes(r)) {
+                    client.redirectUri.push(r);
+                }
+            });
+            var existingCallbacks = resp.data.callbackUri.split('|');
+            existingCallbacks.forEach((c) => {
+                if (!client.callbackUri.includes(c)) {
+                    client.callbackUri.push(c);
+                }
+            });
+            var existingScopes = resp.data.scopes.split(' ');
+            existingScopes.forEach((s) => {
+                if (!client.scopes.includes(s)) {
+                    client.scopes.push(s);
+                }
+            });
+        } catch (e) {
+            /* ignore if we don't have it */
+        }
+
         logger.info('Updating client...');
         logger.debug(client);
         await env.scapi.put(`shopper/auth-admin/v1/tenants/${tenant}/clients/${clientID}`, client);
