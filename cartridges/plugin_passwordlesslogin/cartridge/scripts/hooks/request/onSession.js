@@ -48,23 +48,26 @@ exports.onSession = function () {
     var isNotRegisteredUser = !session.customer.profile;
     var isGetRequest = request.httpMethod === 'GET';
     var isSlasPluginEnabled = config.IS_SLAS_PLUGIN_ENABLED;
+    var isSCAPI = request.isSCAPI();
 
     /**
-        Only run login if:
-            a) plugin_slas is not enabled (presence of "app.plugin.slas.login" hook)
-            b) the request url is not excluded in SLASConfig.CONTROLLERS_TO_EXCLUDE
-            c) there is no active session guard
-            d) the request is for a storefront (in other words, not a business manager session)
-            e) user is not already logged in
-            f) the request is a GET request. Other request types are excluded
-    */
+     Only run login if:
+     a) plugin_slas is not enabled (presence of "app.plugin.slas.login" hook)
+     b) the request url is not excluded in SLASConfig.CONTROLLERS_TO_EXCLUDE
+     c) there is no active session guard
+     d) the request is for a storefront (in other words, not a business manager session)
+     e) user is not already logged in
+     f) the request is a GET request. Other request types are excluded
+     g) the request is NOT originating from SCAPI
+     */
     if (
         !isSlasPluginEnabled &&
         helpers.isValidRequestURI(request.httpPath) &&
         !isSessionGuardActive() &&
         isStorefrontSession &&
         isNotRegisteredUser &&
-        isGetRequest
+        isGetRequest &&
+        !isSCAPI
     ) {
         // Execute guest login process
         HookMgr.callHook('app.plugin.pwdless.login', 'handleGuest', response, request);

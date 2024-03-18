@@ -94,15 +94,16 @@ module.exports = {
 
         // controllers to exclude for guest login and token refresh
         CONTROLLERS_TO_EXCLUDE: [
-            '__Analytics-Start',
+            '__Analytics',
+            '__SYSTEM',
             'ConsentTracking-Check',
             'ConsentTracking-GetContent',
             'ConsentTracking-SetConsent',
             'ConsentTracking-SetSession',
-            'SLASSessionHelper-SaveSession',
-            'TestHelper-TestGeoLocationSlasExclude',
             'PasswordlessLogin-Callback',
-            'PasswordlessLogin-RestoreData'
+            'PasswordlessLogin-RestoreData',
+            'SLASSessionHelper-SaveSession',
+            'TestHelper-TestGeoLocationSlasExclude'
         ]
     }
 };
