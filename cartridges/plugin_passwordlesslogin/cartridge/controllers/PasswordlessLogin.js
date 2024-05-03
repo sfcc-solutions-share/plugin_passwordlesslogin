@@ -1,8 +1,25 @@
 'use strict';
 
 const server = require('server');
-
 const csrfProtection = require('*/cartridge/scripts/middleware/csrf');
+
+/**
+ * creates error response based on source
+ * @param {string} source - the source of the request (form or select-modal)
+ * @param {string} errorMessage - error message
+ * @returns {Object} error response based on source
+ */
+const createErrorResponse = (source, errorMessage) => {
+    const errResp = { success: false };
+    if (source === 'form') {
+        errResp.fields = {
+            loginEmail: errorMessage
+        };
+        return errResp;
+    }
+    errResp.error = [errorMessage];
+    return errResp;
+};
 
 /**
  * PasswordlessLogin-Auth : PasswordlessLogin-Auth endpoint will render the shopper's account page. Once a shopper logs in they will see is a dashboard that displays profile, address, payment and order information.
@@ -24,7 +41,6 @@ server.post(
     server.middleware.https,
     csrfProtection.validateAjaxRequest,
     function (req, res, next) {
-        const BasketMgr = require('dw/order/BasketMgr');
         const HashMap = require('dw/util/HashMap');
         const CustomerMgr = require('dw/customer/CustomerMgr');
         const Logger = require('dw/system/Logger');
@@ -37,15 +53,12 @@ server.post(
 
         var email = req.form.loginEmail;
         var login = req.form.login || null;
+        var source = req.form.source || 'form';
         var reentryEndpoint = req.querystring.reentryEndpoint || 1;
         var profiles = [];
 
         if (!login && (!email || !helpers.validateEmail(email))) {
-            res.json({
-                fields: {
-                    loginEmail: Resource.msg('error.message.passwordlesslogin.form', 'login', null)
-                }
-            });
+            res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.form', 'login', null)));
             return next();
         }
 
@@ -77,31 +90,26 @@ server.post(
 
         // error if login has not been set
         if (!login) {
-            res.json({
-                fields: {
-                    loginEmail: Resource.msg('error.message.passwordlesslogin.auth', 'login', null)
-                }
-            });
+            res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.auth', 'login', null)));
             return next();
-        }
-
-        // save basket and session data to profile custom attribute
-        try {
-            var currentBasket = BasketMgr.getCurrentBasket();
-            var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
-            if (passwordlessCustomer && passwordlessCustomer.profile) {
-                restoreDataHelpers.saveData({
-                    profile: passwordlessCustomer.profile,
-                    basket: currentBasket,
-                    redirectUrl: redirectUrl
-                });
-            }
-        } catch (ex) {
-            Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
         }
 
         const authResult = scapiModel.authPasswordlessCustomer(login);
         if (authResult.success) {
+            // save session data to profile custom attribute
+            try {
+                var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
+                if (passwordlessCustomer && passwordlessCustomer.profile) {
+                    restoreDataHelpers.saveData({
+                        usid: authResult.usid || null,
+                        profile: passwordlessCustomer.profile,
+                        redirectUrl: redirectUrl
+                    });
+                }
+            } catch (ex) {
+                Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+            }
+
             res.json({
                 success: true,
                 receivedMsgHeading: receivedMsgHeading,
@@ -110,11 +118,7 @@ server.post(
                 redirectUrl: redirectUrl
             });
         } else {
-            res.json({
-                fields: {
-                    loginEmail: Resource.msg('error.message.passwordlesslogin.auth', 'login', null)
-                }
-            });
+            res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.auth', 'login', null)));
         }
         return next();
     }
@@ -131,18 +135,14 @@ server.post(
 server.post('Callback',
     server.middleware.https,
     function (req, res, next) {
-        const CustomerMgr = require('dw/customer/CustomerMgr');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
 
         var parsedBody = helpers.parsePasswordlessLoginCallback(req);
-        var email = parsedBody.email_id;
-        var login = parsedBody.login_id;
-        var token = parsedBody.token;
-        var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
-        var success = false;
+        var secretKey = req.querystring.key || null;
+        var { success, token, email, pwdlessCustomer } = helpers.validateCallback(parsedBody, secretKey);
 
-        if (token && email) {
-            helpers.sendPasswordlessLoginEmail(email, token, passwordlessCustomer);
+        if (success) {
+            helpers.sendPasswordlessLoginEmail(email, token, pwdlessCustomer);
             success = true;
         }
 
@@ -165,7 +165,7 @@ server.get('RestoreData',
     server.middleware.https,
     function (req, res, next) {
         // restore the guest basket, session attributes, and set redirect URL
-        const result = require('*/cartridge/scripts/helpers/restoreDataHelpers').restoreData(req);
+        const result = require('*/cartridge/scripts/helpers/restoreDataHelpers').restoreData();
 
         const redirectUrl = result && result.redirectUrl ? result.redirectUrl : require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(req.querystring.rurl, req.session.privacyCache, false);
         res.redirect(redirectUrl);
@@ -186,10 +186,12 @@ server.use('Login',
     function (req, res, next) {
         const Resource = require('dw/web/Resource');
         const URLUtils = require('dw/web/URLUtils');
-        const scapiModel = require('*/cartridge/models/scapiModel');
+        const config = require('*/cartridge/scripts/config/SLASConfig');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
+        const scapiModel = require('*/cartridge/models/scapiModel');
 
         var token = req.querystring.token || req.querystring.Token || null;
+        var usid = req.querystring.usid || null;
         var errorMessage = Resource.msg('error.passwordless.login.failure', 'login', null);
 
         // error out if token is not present
@@ -200,8 +202,18 @@ server.use('Login',
             return next();
         }
 
+        // if user session ID (usid) is not passed, see if we can get the usid from the refresh cookie
+        // NOTE: we can not refresh a guest token if "authorizePasswordlessCustomer"
+        // has already executed using the same usid so this will most likely fail
+        if (!usid) {
+            var usidResult = helpers.getUsidFromRefreshCookie();
+            if (usidResult && usidResult.usid) {
+                usid = usidResult.usid;
+            }
+        }
+
         // call SCAPI for access token
-        const authResult = scapiModel.getPasswordlessAccessToken(token);
+        const authResult = scapiModel.getPasswordlessAccessToken(token, usid);
         if (!authResult || !authResult.accessToken) {
             res.render('/error', {
                 message: errorMessage
@@ -209,13 +221,26 @@ server.use('Login',
             return next();
         }
 
-        // exchange JWT into a new session dwsid
-        const jwtResult = scapiModel.getSessionBridge(authResult.accessToken, req.remoteAddress);
+        // save refresh token if plugin_slas is enabled
+        if (config.IS_SLAS_PLUGIN_ENABLED && config.SAVE_REFRESH_TOKEN_ALWAYS && authResult.refreshToken) {
+            res.base.addHttpCookie(
+                helpers.createCookie(
+                    config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED,
+                    authResult.refreshToken,
+                    config.REFRESH_TOKEN_COOKIE_AGE
+                )
+            );
+        }
 
-        // add the cookies to the current response object
-        if (jwtResult.success && jwtResult.cookies) {
-            helpers.addCookiesToResponse(jwtResult.cookies, res.base);
-        } else {
+        // remove guest user refresh token cookie as it is no longer needed
+        helpers.removeCookie(config.REFRESH_TOKEN_COOKIE_NAME_GUEST, res.base);
+
+        // merge guest user basket with registered user's basket
+        scapiModel.mergeBasket(authResult.accessToken);
+
+        // exchange JWT into a new session dwsid
+        var sessionBridgeResult = helpers.executeSessionBridge(res.base, req, authResult.accessToken);
+        if (!sessionBridgeResult || !sessionBridgeResult.success) {
             res.render('/error', {
                 message: errorMessage
             });

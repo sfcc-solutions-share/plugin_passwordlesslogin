@@ -20,6 +20,12 @@ const ScapiConfig = {
             }
         }
 
+
+        // set authentication
+        if (Object.hasOwnProperty.call(requestDataContainer, 'authentication') && requestDataContainer.authentication) {
+            service.setAuthentication(requestDataContainer.authentication);
+        }
+
         // add path to service URL
         if (Object.hasOwnProperty.call(requestDataContainer, 'path') && requestDataContainer.path) {
             serviceHelpers.appendUrlPath(service, requestDataContainer.path);
@@ -59,7 +65,9 @@ const ScapiConfig = {
     },
     parseResponse: function (service, serviceResponse) {
         if (serviceResponse && serviceResponse.statusCode >= 200 && serviceResponse.statusCode < 300) {
-            if (this.serviceAction === scapiServiceFactory.ACTIONS.PWDLESS_ACCESS_TOKEN) {
+            if (this.serviceAction === scapiServiceFactory.ACTIONS.PWDLESS_ACCESS_TOKEN ||
+                this.serviceAction === scapiServiceFactory.ACTIONS.ACCESS_TOKEN ||
+                this.serviceAction === scapiServiceFactory.ACTIONS.BASKET_MERGE) {
                 return serviceHelpers.parseJsonResponse(serviceResponse);
             } else if (this.serviceAction === scapiServiceFactory.ACTIONS.OCAPI_SESSION_BRIDGE) {
                 return scapiServiceUtils.handleSessionBridgeResponse(serviceResponse);
@@ -71,10 +79,14 @@ const ScapiConfig = {
     mockCall: function (service) {
         const mockService = require('*/cartridge/scripts/util/scapiMockService');
 
-        if (this.serviceAction === scapiServiceFactory.ACTIONS.AUTH_PWDLESS_CUSTOMER) {
+        if (this.serviceAction === scapiServiceFactory.ACTIONS.ACCESS_TOKEN) {
+            return mockService.getUserAccessTokenResponse();
+        } else if (this.serviceAction === scapiServiceFactory.ACTIONS.AUTH_PWDLESS_CUSTOMER) {
             return mockService.getPasswordlessAuthCustomerResponse();
         } else if (this.serviceAction === scapiServiceFactory.ACTIONS.PWDLESS_ACCESS_TOKEN) {
             return mockService.getPasswordlessAccessTokenResponse();
+        } else if (this.serviceAction === scapiServiceFactory.ACTIONS.BASKET_MERGE) {
+            return mockService.getMergeBasketResponse();
         }
 
         return {

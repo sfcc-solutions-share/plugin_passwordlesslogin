@@ -102,12 +102,14 @@ async function upsertSLASClient({ env, logger, vars }) {
         var sites = await env.ocapi.get('sites');
         var siteIDs = sites.data.data.map(s => s.id);
 
-        var callbacks = [];
+        var callbackUris = [];
+        var redirectUris = [];
         logger.debug(`Adding channels ${siteIDs}`);
         for (const siteId of siteIDs) {
+            redirectUris.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/default/SLASCallback-RetrieveCode`);
             const localeIds = await getLocaleIds({ env, logger }, siteId);
             localeIds.forEach((localeId) => {
-                callbacks.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/${localeId}/PasswordlessLogin-Callback`);
+                callbackUris.push(`https://${env.server}/on/demandware.store/Sites-${siteId}-Site/${localeId}/PasswordlessLogin-Callback`);
             });
         }
 
@@ -124,9 +126,12 @@ async function upsertSLASClient({ env, logger, vars }) {
             secret: clientSecret,
             isPrivateClient: 'true',
             channels: siteIDs,
-            scopes: ['sfcc.pwdless_login'],
-            redirectUri: [],
-            callbackUri: callbacks
+            scopes: [
+                'sfcc.pwdless_login',
+                'sfcc.shopper-baskets-orders.rw'
+            ],
+            redirectUri: redirectUris,
+            callbackUri: callbackUris
         };
 
         try {
@@ -143,11 +148,36 @@ async function upsertSLASClient({ env, logger, vars }) {
                     emailAddress: process.env.SFCC_SLAS_TENANT_EMAIL || 'admin@salesforce.com'
                 });
             } else {
-                logger.debug(e);
-                logger.warn('Unable to manage SLAS client automatically');
+                logger.warn(`Unable to manage SLAS client automatically: ${e.message}`);
                 return;
             }
         }
+
+        logger.info(`Updating SLAS client ${clientID}...`);
+        try {
+            let resp = await env.scapi.get(`shopper/auth-admin/v1/tenants/${tenant}/clients/${clientID}`);
+            var existingRedirects = resp.data.redirectUri.split('|');
+            existingRedirects.forEach((r) => {
+                if (!client.redirectUri.includes(r)) {
+                    client.redirectUri.push(r);
+                }
+            });
+            var existingCallbacks = resp.data.callbackUri.split('|');
+            existingCallbacks.forEach((c) => {
+                if (!client.callbackUri.includes(c)) {
+                    client.callbackUri.push(c);
+                }
+            });
+            var existingScopes = resp.data.scopes.split(' ');
+            existingScopes.forEach((s) => {
+                if (!client.scopes.includes(s)) {
+                    client.scopes.push(s);
+                }
+            });
+        } catch (e) {
+            /* ignore if we don't have it */
+        }
+
         logger.info('Updating client...');
         logger.debug(client);
         await env.scapi.put(`shopper/auth-admin/v1/tenants/${tenant}/clients/${clientID}`, client);
@@ -190,7 +220,8 @@ async function deleteSLASClient({ env, logger, vars }) {
 module.exports = {
     featureName: 'Passwordless Login',
     secretVars: [
-        'pwdlessClientSecret'
+        'pwdlessClientSecret',
+        'pwdlessLoginCallbackSecretKey'
     ],
 
     /**
@@ -251,7 +282,16 @@ module.exports = {
             },
             {
                 name: 'pwdlessClientSecret',
-                message: 'SLAS Private Client Secret?'
+                message: 'SLAS Private Client Secret?',
+                type: 'password',
+                mask: '*'
+            },
+            {
+                name: 'pwdlessLoginCallbackSecretKey',
+                message: 'Passwordless Login Callback Secret Key (user generated)?',
+                default: uuid4().replace(/-/g, ''),
+                type: 'password',
+                mask: '*'
             },
             {
                 name: 'orgID',

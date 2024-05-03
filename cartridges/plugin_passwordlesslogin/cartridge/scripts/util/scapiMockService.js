@@ -15,6 +15,21 @@ function setMockText(jsonObject) {
 }
 
 var ScapiMockService = {
+    getUserAccessTokenResponse: function () {
+        if (MOCK_SUCCESS) {
+            return {
+                statusCode: 200,
+                statusMessage: 'OK',
+                text: setMockText(mockedResponses.userAccessToken.success)
+            };
+        }
+        return {
+            statusCode: 401,
+            statusMessage: 'ERROR',
+            errorText: setMockText(mockedResponses.userAccessToken.error)
+        };
+    },
+
     getPasswordlessAuthCustomerResponse: function () {
         if (MOCK_SUCCESS) {
             return {
@@ -42,6 +57,21 @@ var ScapiMockService = {
             statusCode: 401,
             statusMessage: 'ERROR',
             errorText: setMockText(mockedResponses.passwordlessAccessToken.error)
+        };
+    },
+
+    getMergeBasketResponse: function () {
+        if (MOCK_SUCCESS) {
+            return {
+                statusCode: 200,
+                statusMessage: 'OK',
+                text: setMockText(mockedResponses.mergeBasket.success)
+            };
+        }
+        return {
+            statusCode: 409,
+            statusMessage: 'ERROR',
+            errorText: setMockText(mockedResponses.mergeBasket.error)
         };
     }
 };
