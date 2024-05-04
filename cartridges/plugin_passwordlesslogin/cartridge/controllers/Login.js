@@ -3,8 +3,11 @@
 const server = require('server');
 server.extend(module.superModule);
 
-const config = require('*/cartridge/scripts/config/SLASConfig');
-const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
+var slasAuthHelper = require('*/cartridge/scripts/helpers/slasAuthHelper');
+var slasAuthService = require('*/cartridge/scripts/services/SLASAuthService');
+var config = require('*/cartridge/scripts/config/SLASConfig');
+var Logger = require('dw/system/Logger');
+var log = Logger.getLogger('plugin_slas_lite', 'plugin_slas.logout');
 
 /**
  * Login-Logout : This endpoint is called to log shopper out of the session
@@ -16,9 +19,33 @@ const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
  */
 
 server.prepend('Logout', function (req, res, next) {
-    // delete slas refresh token cookie
-    helpers.removeCookie(config.REFRESH_TOKEN_COOKIE_NAME_GUEST, res.base);
-    helpers.removeCookie(config.SESSION_GUARD_COOKIE_NAME, res.base);
+    var refreshTokenCookie = slasAuthHelper.getCookie(config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED);
+
+    if (refreshTokenCookie && refreshTokenCookie.value) {
+        try {
+            var tokenData = slasAuthService.getAccessToken({
+                grant_type: config.GRANT_TYPE_REFRESH_TOKEN,
+                refresh_token: refreshTokenCookie.value
+            });
+
+            slasAuthHelper.logoutCustomer(
+                tokenData.refresh_token,
+                tokenData.access_token
+            );
+        } catch (e) {
+            log.info('Invalid refresh token or access token on logout revoke.');
+        }
+    }
+
+    var cookiesToRemove = [
+        config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED,
+        config.SESSION_GUARD_COOKIE_NAME,
+        config.USID_COOKIE_NAME
+    ];
+    cookiesToRemove.forEach(function (cookie) {
+        slasAuthHelper.removeCookie(cookie, res.base);
+    });
+
     next();
 });
 

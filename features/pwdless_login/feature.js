@@ -326,7 +326,8 @@ module.exports = {
 
         if (installedSites.length) {
             // remove from cartridge paths
-            await removeSiteFromCartridgePath({ env, logger }, PWDLESS_LOGIN.CARTRIDGE_NAME, installedSites);
+            await removeSiteFromCartridgePath({ env, logger }, 'plugin_passwordlesslogin', installedSites);
+            await removeSiteFromCartridgePath({ env, logger }, 'plugin_slas_lite', installedSites);
 
             // disable site preference
             await updateSitePreferences({ env, logger }, installedSites, PWDLESS_LOGIN.SITE_PREF_GROUP, {

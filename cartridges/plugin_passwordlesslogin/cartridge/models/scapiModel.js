@@ -63,7 +63,8 @@ const ScapiModel = ({
             success: false,
             responseObject: null,
             accessToken: null,
-            refreshToken: null
+            refreshToken: null,
+            refreshTokenExpiresIn: null
         };
 
         try {
@@ -80,90 +81,7 @@ const ScapiModel = ({
                 result.responseObject = serviceObject.responseObject;
                 result.accessToken = serviceObject.responseObject.access_token;
                 result.refreshToken = serviceObject.responseObject.refresh_token;
-            }
-        } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
-        }
-        return result;
-    },
-
-    /**
-     * Service call to exchange JWT into a new session
-     * @param {string} accessToken - customer's JWT access token to exchange
-     * @param {string} ipAddress - customer's ip address
-     * @returns {Object} service response object
-     */
-    getSessionBridge: function (accessToken, ipAddress) {
-        var result = {
-            success: false,
-            cookies: null
-        };
-
-        try {
-            if (!accessToken) return result;
-            var requestContainer = ScapiServiceFactory.buildSessionBridgeRequestContainer({
-                accessToken: accessToken,
-                ipAddress: ipAddress
-            });
-            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.OCAPI_SESSION_BRIDGE);
-            var serviceResult = scapiService.call(requestContainer);
-            var serviceObject = serviceResult ? serviceResult.getObject() : null;
-            if (serviceResult.isOk() && serviceObject && serviceObject.cookies) {
-                result.success = true;
-                result.cookies = serviceObject.cookies;
-            }
-        } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
-        }
-        return result;
-    },
-
-    /**
-     * Service call to get SLAS access or refresh token
-     * @param {Object} requestParams - request data
-     * @returns {Object} service response object
-     */
-    getSLASUserAccessToken: function (requestParams) {
-        var result = {
-            success: false,
-            responseObject: null
-        };
-
-        try {
-            var requestContainer = ScapiServiceFactory.buildSlasAccessTokenRequestContainer(requestParams);
-            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.AUTH);
-            var serviceResult = scapiService.call(requestContainer);
-            var serviceObject = serviceResult ? serviceResult.getObject() : null;
-            if (serviceResult.isOk() && serviceObject && serviceObject.responseObject) {
-                result.success = true;
-                result.responseObject = serviceObject.responseObject;
-            }
-        } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
-        }
-        return result;
-    },
-
-    /**
-     * Service call to merge guest basket with registered user basket
-     * @param {string} accessToken - customer's JWT access token
-     * @returns {Object} service response object
-     */
-    mergeBasket: function (accessToken) {
-        var result = {
-            success: false,
-            responseObject: null
-        };
-
-        try {
-            if (!accessToken) return result;
-            var requestContainer = ScapiServiceFactory.buildMergeBasketRequestContainer(accessToken);
-            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.BASKETS);
-            var serviceResult = scapiService.call(requestContainer);
-            var serviceObject = serviceResult ? serviceResult.getObject() : null;
-            if (serviceResult.isOk() && serviceObject && serviceObject.responseObject) {
-                result.success = true;
-                result.responseObject = serviceObject.responseObject;
+                result.refreshTokenExpiresIn = serviceObject.responseObject.refresh_token_expires_in;
             }
         } catch (e) {
             Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);

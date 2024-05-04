@@ -143,7 +143,6 @@ server.post('Callback',
 
         if (success) {
             helpers.sendPasswordlessLoginEmail(email, token, pwdlessCustomer);
-            success = true;
         }
 
         res.json({
@@ -184,15 +183,19 @@ server.get('RestoreData',
 server.use('Login',
     server.middleware.https,
     function (req, res, next) {
+        const BasketMgr = require('dw/order/BasketMgr');
         const Resource = require('dw/web/Resource');
         const URLUtils = require('dw/web/URLUtils');
+        const cartMergeService = require('*/cartridge/scripts/services/CartMergeService');
         const config = require('*/cartridge/scripts/config/SLASConfig');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
         const scapiModel = require('*/cartridge/models/scapiModel');
+        const slasAuthHelper = require('*/cartridge/scripts/helpers/slasAuthHelper');
 
         var token = req.querystring.token || req.querystring.Token || null;
         var usid = req.querystring.usid || null;
         var errorMessage = Resource.msg('error.passwordless.login.failure', 'login', null);
+        var cookiesToRemove = [config.REFRESH_TOKEN_COOKIE_NAME_GUEST];
 
         // error out if token is not present
         if (!token) {
@@ -221,31 +224,35 @@ server.use('Login',
             return next();
         }
 
-        // save refresh token if plugin_slas is enabled
-        if (config.IS_SLAS_PLUGIN_ENABLED && config.SAVE_REFRESH_TOKEN_ALWAYS && authResult.refreshToken) {
-            res.base.addHttpCookie(
-                helpers.createCookie(
-                    config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED,
-                    authResult.refreshToken,
-                    config.REFRESH_TOKEN_COOKIE_AGE
-                )
-            );
+        var ocapiSessionBridgeCookies = slasAuthHelper.getOCAPISessionBridge(authResult.accessToken, req.remoteAddress);
+
+        if (BasketMgr.getCurrentBasket() && usid) {
+            cartMergeService.mergeBasket(authResult.accessToken);
         }
 
-        // remove guest user refresh token cookie as it is no longer needed
-        helpers.removeCookie(config.REFRESH_TOKEN_COOKIE_NAME_GUEST, res.base);
-
-        // merge guest user basket with registered user's basket
-        scapiModel.mergeBasket(authResult.accessToken);
-
-        // exchange JWT into a new session dwsid
-        var sessionBridgeResult = helpers.executeSessionBridge(res.base, req, authResult.accessToken);
-        if (!sessionBridgeResult || !sessionBridgeResult.success) {
-            res.render('/error', {
-                message: errorMessage
-            });
-            return next();
+        var cookiesToSet = ocapiSessionBridgeCookies;
+        if (config.SAVE_REFRESH_TOKEN_ALWAYS) {
+            cookiesToSet[config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED] = {
+                value: authResult.refreshToken,
+                maxAge: authResult.refreshTokenExpiresIn
+            };
         }
+
+        cookiesToSet[config.SESSION_GUARD_COOKIE_NAME] = {
+            value: 1,
+            maxAge: config.SESSION_GUARD_COOKIE_AGE
+        };
+
+        cookiesToSet[config.ACCESS_TOKEN_COOKIE_NAME] = {
+            value: authResult.accessToken,
+            maxAge: config.ACCESS_TOKEN_COOKIE_AGE
+        };
+
+        slasAuthHelper.setCookiesToResponse(cookiesToSet, res.base);
+
+        cookiesToRemove.forEach(function (cookie) {
+            slasAuthHelper.removeCookie(cookie, res.base);
+        });
 
         // this needs to be a redirect, so we're in the new session with the logged in customer
         res.redirect(URLUtils.https('PasswordlessLogin-RestoreData'));
