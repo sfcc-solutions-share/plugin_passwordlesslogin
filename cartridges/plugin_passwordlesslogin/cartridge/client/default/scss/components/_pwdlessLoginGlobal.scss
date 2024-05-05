@@ -25,3 +25,24 @@
 .decorated > span::after {
     left: 100%;
 }
+
+#pwdless-token-form {
+    .card {
+        border: none;
+    }
+}
+
+#requestPasswordlessLoginModal {
+    .modal-dialog {
+        min-width: 550px;
+    }
+
+    input.form-control,
+    input[type="text"],
+    [type="text"].form-control,
+    [type="tel"].form-control {
+        &:focus {
+            box-shadow: inset 0 -2px 0 $primary;
+        }
+    }
+}

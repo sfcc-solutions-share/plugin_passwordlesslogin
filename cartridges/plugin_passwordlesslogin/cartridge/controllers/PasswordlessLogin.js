@@ -46,6 +46,7 @@ server.post(
         const Logger = require('dw/system/Logger');
         const Resource = require('dw/web/Resource');
         const Template = require('dw/util/Template');
+        const URLUtils = require('dw/web/URLUtils');
         const accountHelpers = require('*/cartridge/scripts/helpers/accountHelpers');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
         const restoreDataHelpers = require('*/cartridge/scripts/helpers/restoreDataHelpers');
@@ -63,7 +64,7 @@ server.post(
         }
 
         var receivedMsgHeading = Resource.msg('msg.passwordless.login.received.heading', 'login', null);
-        var buttonText = Resource.msg('button.text.loginform', 'login', null);
+        var buttonText = Resource.msg('msg.passwordless.token.button', 'login', null);
         var redirectUrl = accountHelpers.getLoginRedirectURL(reentryEndpoint, req.session.privacyCache, false);
 
         var template = new Template('account/components/passwordlessMsgBody');
@@ -112,10 +113,12 @@ server.post(
 
             res.json({
                 success: true,
+                showTokenForm: true,
+                usid: authResult.usid || null,
                 receivedMsgHeading: receivedMsgHeading,
                 receivedMsgBody: template.render(receivedMsgBodyParams).text,
                 buttonText: buttonText,
-                redirectUrl: redirectUrl
+                redirectUrl: URLUtils.url('PasswordlessLogin-Login').toString()
             });
         } else {
             res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.auth', 'login', null)));
@@ -184,6 +187,7 @@ server.use('Login',
     server.middleware.https,
     function (req, res, next) {
         const BasketMgr = require('dw/order/BasketMgr');
+        const Logger = require('dw/system/Logger');
         const Resource = require('dw/web/Resource');
         const URLUtils = require('dw/web/URLUtils');
         const cartMergeService = require('*/cartridge/scripts/services/CartMergeService');
@@ -192,13 +196,23 @@ server.use('Login',
         const scapiModel = require('*/cartridge/models/scapiModel');
         const slasAuthHelper = require('*/cartridge/scripts/helpers/slasAuthHelper');
 
-        var token = req.querystring.token || req.querystring.Token || null;
-        var usid = req.querystring.usid || null;
+        var source = req.querystring.source || req.form.source || 'form';
+        var token = req.querystring.token || req.querystring.Token || req.form.token;
+        var usid = req.querystring.usid || req.form.usid || null;
         var errorMessage = Resource.msg('error.passwordless.login.failure', 'login', null);
         var cookiesToRemove = [config.REFRESH_TOKEN_COOKIE_NAME_GUEST];
+        var isTokenValid = token && /^\d{8}$/.test(token);
 
         // error out if token is not present
-        if (!token) {
+        if (!token || !isTokenValid) {
+            errorMessage = Resource.msg('error.message.token.invalid', 'login', null);
+            if (source === 'ajax') {
+                res.json({
+                    success: false,
+                    error: [errorMessage]
+                });
+                return next();
+            }
             res.render('/error', {
                 message: errorMessage
             });
@@ -218,16 +232,27 @@ server.use('Login',
         // call SCAPI for access token
         const authResult = scapiModel.getPasswordlessAccessToken(token, usid);
         if (!authResult || !authResult.accessToken) {
+            if (source === 'ajax') {
+                res.json({
+                    success: false,
+                    error: [errorMessage]
+                });
+                return next();
+            }
             res.render('/error', {
                 message: errorMessage
             });
             return next();
         }
 
-        var ocapiSessionBridgeCookies = slasAuthHelper.getOCAPISessionBridge(authResult.accessToken, req.remoteAddress);
-
-        if (BasketMgr.getCurrentBasket() && usid) {
-            cartMergeService.mergeBasket(authResult.accessToken);
+        var ocapiSessionBridgeCookies = {};
+        try {
+            ocapiSessionBridgeCookies = slasAuthHelper.getOCAPISessionBridge(authResult.accessToken, req.remoteAddress);
+            if (BasketMgr.getCurrentBasket() && usid) {
+                cartMergeService.mergeBasket(authResult.accessToken);
+            }
+        } catch (e) {
+            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
         }
 
         var cookiesToSet = ocapiSessionBridgeCookies;
@@ -255,7 +280,16 @@ server.use('Login',
         });
 
         // this needs to be a redirect, so we're in the new session with the logged in customer
-        res.redirect(URLUtils.https('PasswordlessLogin-RestoreData'));
+        var redirectUrl = URLUtils.https('PasswordlessLogin-RestoreData').toString();
+        if (source === 'ajax') {
+            res.json({
+                success: true,
+                redirectUrl: redirectUrl
+            });
+            return next();
+        }
+
+        res.redirect(redirectUrl);
         return next();
     }
 );
