@@ -11,7 +11,7 @@ var Fetch = require('*/cartridge/scripts/services/fetch');
  * @return {Object} response object
  */
 base.mergeBasket = base.mergeBasket || function mergeBasket(token) {
-    var SERVICE = 'plugin_slas.generic.scapi.shopper-baskets';
+    var SERVICE = require('*/cartridge/scripts/config/scapiConfig').SERVICE_IDS.BASKETS;
     var url =
         'https://' +
         config.SHORTCODE +

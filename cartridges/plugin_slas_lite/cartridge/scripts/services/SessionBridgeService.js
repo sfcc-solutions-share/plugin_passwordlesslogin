@@ -15,7 +15,7 @@ var log = Logger.getLogger('plugin_slas_lite', 'plugin_slas.sessionBridge');
  */
 base.getSession = base.getSession || function getSession(token, ipAddress) {
     var url = config.OCAPI_SESSION_BRIDGE_URI_SLAS;
-    var SERVICE = 'plugin_slas.generic.ocapi.sessions';
+    var SERVICE = require('*/cartridge/scripts/config/scapiConfig').SERVICE_IDS.OCAPI_SESSION_BRIDGE;
     var options = {
         method: 'POST',
         headers: {

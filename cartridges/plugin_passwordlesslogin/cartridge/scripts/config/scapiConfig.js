@@ -41,6 +41,9 @@ const multiSiteSupportEnabled = getSitePreference('supportMultiSite');
 module.exports = {
     SERVICE_IDS: {
         AUTH: 'plugin_slas.generic.scapi.auth',
+        BASKETS: 'plugin_slas.generic.scapi.shopper-baskets',
+        INTERNAL_CONTROLLER: 'plugin_slas.internal-controller',
+        OCAPI_SESSION_BRIDGE: 'plugin_slas.generic.ocapi.sessions',
         PWDLESS_LOGIN: 'plugin_pwdless.scapi.auth'
     },
     SCAPI_CHANNEL_ID: currentSite.ID,
