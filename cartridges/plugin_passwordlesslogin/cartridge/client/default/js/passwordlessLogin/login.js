@@ -135,7 +135,8 @@ module.exports = {
                 data: {
                     source: 'ajax',
                     token: token,
-                    usid: form.data('usid')
+                    usid: form.data('usid'),
+                    rurl: $('.pwdless-data-container').data('reentry-endpoint')
                 },
                 success: function (data) {
                     form.spinner().stop();

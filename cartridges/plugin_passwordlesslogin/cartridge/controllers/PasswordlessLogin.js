@@ -159,6 +159,7 @@ server.use('Login',
         var source = req.querystring.source || req.form.source || 'form';
         var token = req.querystring.token || req.querystring.Token || req.form.token;
         var usid = req.querystring.usid || req.form.usid || null;
+        var rurl = req.querystring.rurl || req.form.rurl || 1;
         var errorMessage = Resource.msg('error.passwordless.login.failure', 'login', null);
         var cookiesToRemove = [config.REFRESH_TOKEN_COOKIE_NAME_GUEST];
         var isTokenValid = token && /^\d{8}$/.test(token);
@@ -239,7 +240,7 @@ server.use('Login',
             slasAuthHelper.removeCookie(cookie, res.base);
         });
 
-        var redirectUrl = require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(req.querystring.rurl, req.session.privacyCache, false).toString();
+        var redirectUrl = require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(rurl, req.session.privacyCache, false).toString();
         if (source === 'ajax') {
             res.json({
                 success: true,
