@@ -139,13 +139,8 @@ const sendPasswordlessLoginEmail = (email, passwordlessToken, passwordlessCustom
     const Site = require('dw/system/Site');
     const URLUtils = require('dw/web/URLUtils');
     const emailHelpers = require('*/cartridge/scripts/helpers/emailHelpers');
-    const restoreDataHelpers = require('*/cartridge/scripts/helpers/restoreDataHelpers');
 
     var url = URLUtils.https('PasswordlessLogin-Login', 'token', passwordlessToken);
-    const savedData = restoreDataHelpers.getSavedData(passwordlessCustomer.profile);
-    if (savedData && savedData.usid) {
-        url = url.append('usid', savedData.usid);
-    }
 
     var objectForEmail = {
         passwordlessToken: passwordlessToken,

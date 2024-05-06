@@ -83,7 +83,7 @@ exports.onSession = function () {
 
         /* Refresh token logins are not supported by session-bridge endpoint.
             So we use OCAPI session bridge to manually bridge sessions between SLAS and ECOM. */
-        ocapiSessionBridgeCookies = slasAuthHelper.getOCAPISessionBridge(tokenData.access_token, request.httpRemoteAddress);
+        ocapiSessionBridgeCookies = slasAuthHelper.getOCAPISessionBridgeCookies(tokenData.access_token, request.httpRemoteAddress);
 
         redirectURL = urlHelper.getSEOUrl(
             request.httpPath,

@@ -42,14 +42,10 @@ server.post(
     csrfProtection.validateAjaxRequest,
     function (req, res, next) {
         const HashMap = require('dw/util/HashMap');
-        const CustomerMgr = require('dw/customer/CustomerMgr');
-        const Logger = require('dw/system/Logger');
         const Resource = require('dw/web/Resource');
         const Template = require('dw/util/Template');
         const URLUtils = require('dw/web/URLUtils');
-        const accountHelpers = require('*/cartridge/scripts/helpers/accountHelpers');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
-        const restoreDataHelpers = require('*/cartridge/scripts/helpers/restoreDataHelpers');
         const scapiModel = require('*/cartridge/models/scapiModel');
 
         var email = req.form.loginEmail;
@@ -65,7 +61,6 @@ server.post(
 
         var receivedMsgHeading = Resource.msg('msg.passwordless.login.received.heading', 'login', null);
         var buttonText = Resource.msg('msg.passwordless.token.button', 'login', null);
-        var redirectUrl = accountHelpers.getLoginRedirectURL(reentryEndpoint, req.session.privacyCache, false);
 
         var template = new Template('account/components/passwordlessMsgBody');
         var receivedMsgBodyParams = new HashMap();
@@ -97,20 +92,6 @@ server.post(
 
         const authResult = scapiModel.authPasswordlessCustomer(login);
         if (authResult.success) {
-            // save session data to profile custom attribute
-            try {
-                var passwordlessCustomer = CustomerMgr.getCustomerByLogin(login);
-                if (passwordlessCustomer && passwordlessCustomer.profile) {
-                    restoreDataHelpers.saveData({
-                        usid: authResult.usid || null,
-                        profile: passwordlessCustomer.profile,
-                        redirectUrl: redirectUrl
-                    });
-                }
-            } catch (ex) {
-                Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
-            }
-
             res.json({
                 success: true,
                 showTokenForm: true,
@@ -156,26 +137,6 @@ server.post('Callback',
 );
 
 /**
- * PasswordlessLogin-RestoreData : This endpoint is called after a successful session bridge to re-create the guest basket
- * @name PasswordlessLogin-RestoreData
- * @function
- * @memberof PasswordlessLogin
- * @param {middleware} - server.middleware.https
- * @param {serverfunction} - get
- */
-server.get('RestoreData',
-    server.middleware.https,
-    function (req, res, next) {
-        // restore the guest basket, session attributes, and set redirect URL
-        const result = require('*/cartridge/scripts/helpers/restoreDataHelpers').restoreData();
-
-        const redirectUrl = result && result.redirectUrl ? result.redirectUrl : require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(req.querystring.rurl, req.session.privacyCache, false);
-        res.redirect(redirectUrl);
-        return next();
-    }
-);
-
-/**
  * PasswordlessLogin-Login : This endpoint is called from customer email or sms and will contain passwordless login token
  * @name PasswordlessLogin-Login
  * @function
@@ -189,7 +150,6 @@ server.use('Login',
         const BasketMgr = require('dw/order/BasketMgr');
         const Logger = require('dw/system/Logger');
         const Resource = require('dw/web/Resource');
-        const URLUtils = require('dw/web/URLUtils');
         const cartMergeService = require('*/cartridge/scripts/services/CartMergeService');
         const config = require('*/cartridge/scripts/config/SLASConfig');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
@@ -247,7 +207,7 @@ server.use('Login',
 
         var ocapiSessionBridgeCookies = {};
         try {
-            ocapiSessionBridgeCookies = slasAuthHelper.getOCAPISessionBridge(authResult.accessToken, req.remoteAddress);
+            ocapiSessionBridgeCookies = slasAuthHelper.getOCAPISessionBridgeCookies(authResult.accessToken, req.remoteAddress);
             if (BasketMgr.getCurrentBasket() && usid) {
                 cartMergeService.mergeBasket(authResult.accessToken);
             }
@@ -279,8 +239,7 @@ server.use('Login',
             slasAuthHelper.removeCookie(cookie, res.base);
         });
 
-        // this needs to be a redirect, so we're in the new session with the logged in customer
-        var redirectUrl = URLUtils.https('PasswordlessLogin-RestoreData').toString();
+        var redirectUrl = require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(req.querystring.rurl, req.session.privacyCache, false).toString();
         if (source === 'ajax') {
             res.json({
                 success: true,

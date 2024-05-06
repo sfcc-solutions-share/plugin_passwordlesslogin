@@ -50,7 +50,6 @@ module.exports = {
     PWDLESS_LOGIN_MODE: 'callback',
     CALLBACK_SECRET_KEY: CALLBACK_SECRET_KEY,
     PWDLESS_LOGIN_CALLBACK_URI: require('dw/web/URLUtils').https('PasswordlessLogin-Callback', 'key', CALLBACK_SECRET_KEY).toString(),
-    OCAPI_SESSION_BRIDGE_URI_SLAS: getSitePreference('ocapiSessionBridgeURI_SLAS'),
 
     SLAS_CONFIGS: {
         // is plugin_slas cartridge being used? skip pwdless on session hook and use logic from plugin_slas
@@ -142,6 +141,14 @@ module.exports = {
             currentSite.ID +
             '/dw/shop/v' +
             OCAPI_VERSION +
-            '/sessions'
+            '/sessions',
+
+        // list of configured service IDs
+        SERVICE_IDS: {
+            INTERNAL_CONTROLLER: 'plugin_slas.internal-controller'
+        },
+
+        // site preference used to enable restoration of session attributes after session bridge
+        RESTORE_SESSION_ATTRIBUTES: getSitePreference('restoreSessionAttributes_SLAS')
     }
 };

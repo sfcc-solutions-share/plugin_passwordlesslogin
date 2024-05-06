@@ -6,6 +6,8 @@ var Cookie = require('dw/web/Cookie');
 var slasAuthService = require('*/cartridge/scripts/services/SLASAuthService');
 var sessionBridge = require('*/cartridge/scripts/services/SessionBridgeService');
 var config = require('*/cartridge/scripts/config/SLASConfig');
+var sessionHelpers = require('*/cartridge/scripts/helpers/slasSessionHelpers');
+var controllerService = require('*/cartridge/scripts/services/ControllerService');
 var slasServiceUtils = require('*/cartridge/scripts/services/slasServiceUtils');
 
 /**
@@ -178,6 +180,48 @@ base.getSLASAccessTokenForRefreshLogin = base.getSLASAccessTokenForRefreshLogin 
 };
 
 /**
+ * Establish session with session bridge using the access token.
+ * @param {string}accessToken - access_token to be used to establish session.
+ * @param {string}ipAddress - remoteAddress from the origin of the request.
+ * @returns {Object} - cookies to be set from session bridge call.
+ */
+base.getOCAPISessionBridgeCookies = base.getOCAPISessionBridgeCookies || function getOCAPISessionBridgeCookies(accessToken, ipAddress) {
+    var responseCookies = sessionBridge.getSession(accessToken, ipAddress);
+
+    var cookieObject = convertCookieStringsToObject(responseCookies);
+
+    if (!config.RESTORE_SESSION_ATTRIBUTES) {
+        return cookieObject;
+    }
+
+    if (!cookieObject.dwsid) {
+        throw new Error('Failed to restore session attributes');
+    }
+
+    // call internal controller with new dwsid and save session variables to new session
+    var authorizationHeader = sessionHelpers.getEncodedServiceCredentials(
+        config.SERVICE_IDS.INTERNAL_CONTROLLER
+    );
+
+    if (!authorizationHeader) {
+        throw new Error(
+            'Service credentials were not set for "plugin_slas.internal-controller.cred", session attributes will not be restored!'
+        );
+    }
+
+    if (authorizationHeader) {
+        var parameters = {
+            authorizationHeader: authorizationHeader,
+            dwsid: cookieObject.dwsid.value,
+            sessionVars: sessionHelpers.getSessionVars()
+        };
+        controllerService.saveSessionVars(parameters);
+    }
+
+    return cookieObject;
+};
+
+/**
  * Logs out the customer using SLAS.
  * @param {string}refreshToken - use refresh token to log out.
  * @param {string}accessToken - registered user JWT required to validate client.
@@ -206,18 +250,6 @@ base.isValidRequestURI = base.isValidRequestURI || function isValidRequestURI(re
         }
     }
     return isValidURI;
-};
-
-/**
- * Establish session with session bridge using the access token.
- * @param {string}accessToken - access_token to be used to establish session.
- * @param {string}ipAddress - remoteAddress from the origin of the request.
- * @returns {Object} - cookies to be set from session bridge call.
- */
-base.getOCAPISessionBridge = function getOCAPISessionBridge(accessToken, ipAddress) {
-    var responseCookies = sessionBridge.getSession(accessToken, ipAddress);
-    var cookieObject = convertCookieStringsToObject(responseCookies);
-    return cookieObject;
 };
 
 module.exports = base;
