@@ -1,3 +1,5 @@
+'use strict';
+
 const path = require('path');
 const PWDLESS_LOGIN_META = '_pwdless_login_meta';
 

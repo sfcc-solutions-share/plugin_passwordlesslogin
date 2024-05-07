@@ -1,7 +1,5 @@
 'use strict';
 
-/* globals response */
-
 /**
  * Parse passwordless login callback post
  * @param {dw.system.Request} req - request object
@@ -43,7 +41,7 @@ const validateCallback = (parsedBody, secretKey) => {
     const login = parsedBody.login_id || null;
     const token = parsedBody.token || null;
     const customerId = parsedBody.customer_id || null;
-    const pwdlessCustomer = CustomerMgr.getCustomerByLogin(login);
+    const pwdlessCustomer = login ? CustomerMgr.getCustomerByLogin(login) : null;
 
     // check that secret key is valid
     const isSecretKeyValid = secretKey && decodeURIComponent(secretKey) === scapiConfig.CALLBACK_SECRET_KEY;

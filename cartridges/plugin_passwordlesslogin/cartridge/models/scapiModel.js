@@ -1,7 +1,5 @@
 'use strict';
 
-/* globals request, response */
-
 /**
  * Model for SCAPI Services
  * @module models/scapiModel

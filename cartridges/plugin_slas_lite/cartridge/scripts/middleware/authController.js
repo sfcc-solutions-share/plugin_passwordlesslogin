@@ -54,7 +54,7 @@ base.authController = base.authController || function authController(req, res, n
  * @param {Function} next - Next call in the middleware chain
  * @returns {void}
  */
-base.validateRestoreSessionVarsEnabled = base.validateRestoreSessionVarsEnabled = function validateRestoreSessionVarsEnabled(req, res, next) {
+base.validateRestoreSessionVarsEnabled = base.validateRestoreSessionVarsEnabled || function validateRestoreSessionVarsEnabled(req, res, next) {
     // if site preference is not enabled, exit early
     if (!config.RESTORE_SESSION_ATTRIBUTES) {
         res.json(viewData);

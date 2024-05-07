@@ -201,7 +201,7 @@ function generateServiceCallback() {
             // TODO - If we make this configurable we probably want a redirected property in our response object
             client.setAllowRedirect(false);
             client.setTimeout(serviceOptions.timeout);
-            service.client = client;
+            service.client = client; // eslint-disable-line no-param-reassign
 
             client.open(serviceOptions.method, service.getURL());
 

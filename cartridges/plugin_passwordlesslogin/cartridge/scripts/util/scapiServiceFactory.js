@@ -8,7 +8,7 @@ const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
 
 /* ***************************************************
  * private functions
- * **************************************************/
+ * ************************************************* */
 
 const ScapiServiceFactory = {
     ACTIONS: {
@@ -26,7 +26,7 @@ const ScapiServiceFactory = {
 
     /* ***************************************************
      * Other Getters
-     * **************************************************/
+     * ************************************************* */
 
     getLogger: function (method) {
         var categoryName = method !== null ? method : 'scapi-service-general';
@@ -37,7 +37,7 @@ const ScapiServiceFactory = {
 
     /* ***************************************************
      * Build requestContainer helpers
-     * **************************************************/
+     * ************************************************* */
     /**
      * builds request container for passwordless login auth customer
      * @param {Object} requestParams request parameter object

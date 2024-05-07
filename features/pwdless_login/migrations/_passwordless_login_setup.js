@@ -1,3 +1,5 @@
+'use strict';
+
 const { PWDLESS_LOGIN } = require('../../utils/constants');
 const {
     addToSiteCartridgePath,

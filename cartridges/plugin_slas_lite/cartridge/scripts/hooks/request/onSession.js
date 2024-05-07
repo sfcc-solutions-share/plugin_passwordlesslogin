@@ -1,10 +1,7 @@
 'use strict';
 
-/* global request, response, session */
-
 /**
  * The onSession hook is called for every new session in a site. For performance reasons the hook function should be kept short.
- *
  */
 const Status = require('dw/system/Status');
 const config = require('*/cartridge/scripts/config/SLASConfig');

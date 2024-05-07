@@ -1,3 +1,5 @@
+'use strict';
+
 const PWDLESS_LOGIN = {
     SITE_PREF_GROUP: 'PasswordlessLogin'
 };

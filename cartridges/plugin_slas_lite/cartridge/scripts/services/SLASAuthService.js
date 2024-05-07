@@ -77,7 +77,7 @@ base.authorizeCustomer = base.authorizeCustomer || function authorizeCustomer(pa
             code_challenge: codeVerifierAndChallenge.code_challenge
         },
         onCredentials: function (options, credentials) {
-            options.queryParameters.client_id = credentials.user;
+            options.queryParameters.client_id = credentials.user; // eslint-disable-line no-param-reassign
         }
     };
 
@@ -132,7 +132,7 @@ base.getAccessToken = base.getAccessToken || function getAccessToken(parameters)
         queryParameters: queryParameters,
         useCredentials: slasServiceUtils.isPrivateClient(),
         onCredentials: function (options, credentials) {
-            options.queryParameters.client_id = credentials.user;
+            options.queryParameters.client_id = credentials.user; // eslint-disable-line no-param-reassign
         }
     };
 
@@ -170,7 +170,7 @@ base.getSessionBridgeAccessToken = base.getSessionBridgeAccessToken || function 
         },
         useCredentials: isPrivateClient,
         onCredentials: function (options, credentials) {
-            options.queryParameters.client_id = credentials.user;
+            options.queryParameters.client_id = credentials.user; // eslint-disable-line no-param-reassign
         }
     };
 
@@ -224,7 +224,7 @@ base.logoutCustomer = base.logoutCustomer || function logoutCustomer(parameters)
         },
         useCredentials: slasServiceUtils.isPrivateClient(),
         onCredentials: function (options, credentials) {
-            options.queryParameters.client_id = credentials.user;
+            options.queryParameters.client_id = credentials.user; // eslint-disable-line no-param-reassign
         }
     };
 

@@ -2,7 +2,6 @@
 
 const base = module.superModule || {};
 
-/* global session, dw */
 var LocalServiceRegistry = require('dw/svc/LocalServiceRegistry');
 var StringUtils = require('dw/util/StringUtils');
 

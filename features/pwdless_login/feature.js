@@ -1,3 +1,5 @@
+'use strict';
+
 const { removeSiteFromCartridgePath, updateSitePreferences } = require('../utils/featureHelpers');
 const { PWDLESS_LOGIN } = require('../utils/constants');
 const { uuid4, getTenant } = require('../utils/featureHelpers');

@@ -4,9 +4,10 @@
   "description": "Plugin for Passwordless Login with SFRA",
   "license": "UNLICENSED",
   "scripts": {
+    "siteimport:zip": "cd features/pwdless_login/migrations/ && bestzip _pwdless_login_meta.zip _pwdless_login_meta/* && shx mv _pwdless_login_meta.zip ../../../_pwdless_login_meta.zip",
     "lint": "sgmf-scripts --lint js && sgmf-scripts --lint css",
     "upload": "sgmf-scripts --upload -- ",
-    "uploadCartridge": "sgmf-scripts --uploadCartridge plugin_passwordlesslogin",
+    "uploadCartridge": "sgmf-scripts --uploadCartridge plugin_passwordlesslogin && sgmf-scripts --uploadCartridge plugin_slas_lite",
     "compile:js": "sgmf-scripts --compile js",
     "compile:scss": "sgmf-scripts --compile css",
     "build": "npm run compile:js && npm run compile:scss",
@@ -20,24 +21,38 @@
     "Charles Lavery <clavery@salesforce.com>"
   ],
   "devDependencies": {
-    "css-loader": "^0.28.11",
-    "eslint": "^3.19.0",
-    "eslint-config-airbnb-base": "^5.0.3",
-    "eslint-plugin-import": "^1.16.0",
-    "node-sass": "^4.12.0",
-    "postcss-loader": "^2.1.6",
-    "sass-loader": "^7.3.1",
-    "sgmf-scripts": "^2.3.0",
-    "stylelint": "^8.4.0",
-    "stylelint-config-standard": "^17.0.0",
-    "stylelint-scss": "^2.5.0"
+    "autoprefixer": "^10.4.14",
+    "bestzip": "^2.2.1",
+    "css-loader": "^6.0.0",
+    "css-minimizer-webpack-plugin": "^5.0.1",
+    "eslint": "^8.56.0",
+    "eslint-config-airbnb-base": "^15.0.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-import": "^2.29.0",
+    "mini-css-extract-plugin": "^2.7.6",
+    "postcss-loader": "^7.0.0",
+    "sass": "^1.69.7",
+    "sass-loader": "^13.3.2",
+    "sgmf-scripts": "^3.0.0",
+    "shx": "^0.3.4",
+    "stylelint": "^15.4.0",
+    "stylelint-config-standard-scss": "^11.0.0",
+    "webpack-remove-empty-scripts": "^1.0.4"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin.git"
   },
   "paths": {
-    "base": "../storefront-reference-architecture/cartridges/app_storefront_base/"
+    "base": "../storefront-reference-architecture/cartridges/app_storefront_base/",
+    "applepay": "../plugin-applepay/cartridges/plugin_applepay/",
+    "datadownload": "../plugin_datadownload/cartridges/plugin_datadownload",
+    "giftregistry": "../plugin_giftregistry/cartridges/plugin_giftregistry",
+    "instorepickup": "../plugin_instorepickup/cartridges/plugin_instorepickup/",
+    "productcompare": "../plugin_productcompare/cartridges/plugin_productcompare",
+    "sitemap": "../plugin_sitemap/cartridges/plugin_sitemap",
+    "wishlist": "../plugin_wishlists/cartridges/plugin_wishlists",
+    "commercepayments": "../plugin_commercepayments/cartridges/plugin_commercepayments"
   },
   "b2c-tools": {
     "features-dir": "./features"
