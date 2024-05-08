@@ -137,15 +137,11 @@ const searchProfiles = (email) => {
 const sendPasswordlessLoginEmail = (email, passwordlessToken, passwordlessCustomer) => {
     const Resource = require('dw/web/Resource');
     const Site = require('dw/system/Site');
-    const URLUtils = require('dw/web/URLUtils');
     const emailHelpers = require('*/cartridge/scripts/helpers/emailHelpers');
 
-    var url = URLUtils.https('PasswordlessLogin-Login', 'token', passwordlessToken);
-
     var objectForEmail = {
-        passwordlessToken: passwordlessToken,
-        firstName: passwordlessCustomer ? passwordlessCustomer.profile.firstName : null,
-        url: url,
+        passwordlessToken: passwordlessToken || '',
+        firstName: passwordlessCustomer && passwordlessCustomer.profile ? passwordlessCustomer.profile.firstName : null,
         passwordlessCustomer: passwordlessCustomer
     };
 
