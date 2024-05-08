@@ -52,12 +52,9 @@ server.post(
         var login = req.form.login || null;
         var source = req.form.source || 'form';
         var reentryEndpoint = req.querystring.reentryEndpoint || 1;
-        var profiles = [];
+        var errorMessage = Resource.msg('error.message.passwordlesslogin.form', 'login', null);
 
-        if (!login && (!email || !helpers.validateEmail(email))) {
-            res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.form', 'login', null)));
-            return next();
-        }
+        const handleAuthResult = helpers.handleAuth({ login, email });
 
         var receivedMsgHeading = Resource.msg('msg.passwordless.login.received.heading', 'login', null);
         var buttonText = Resource.msg('msg.passwordless.token.button', 'login', null);
@@ -67,30 +64,21 @@ server.post(
         receivedMsgBodyParams.profiles = [];
         receivedMsgBodyParams.reentryEndpoint = reentryEndpoint;
 
-        // get customer profiles matching this email address
-        if (!login) {
-            profiles = helpers.searchProfiles(email);
-            // if we have more than 1 matching profile, have customer select correct login
-            if (profiles.length === 1 && profiles[0] && profiles[0].login) {
-                login = profiles[0].login;
-            } else if (profiles.length > 1) {
-                receivedMsgBodyParams.profiles = profiles;
-                res.json({
-                    success: true,
-                    receivedMsgHeading: Resource.msg('msg.passwordless.login.multi.heading', 'login', null),
-                    receivedMsgBody: template.render(receivedMsgBodyParams).text
-                });
-                return next();
-            }
+        if (handleAuthResult.status === 'ERROR') {
+            res.json(createErrorResponse(source, handleAuthResult.error || errorMessage));
+            return next();
         }
-
-        // error if login has not been set
-        if (!login) {
-            res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.auth', 'login', null)));
+        if (handleAuthResult.status === 'MULTI') {
+            receivedMsgBodyParams.profiles = handleAuthResult.profiles;
+            res.json({
+                success: true,
+                receivedMsgHeading: handleAuthResult.message || '',
+                receivedMsgBody: template.render(receivedMsgBodyParams).text
+            });
             return next();
         }
 
-        const authResult = scapiModel.authPasswordlessCustomer(login);
+        const authResult = scapiModel.authPasswordlessCustomer(handleAuthResult.loginId);
         if (authResult.success) {
             res.json({
                 success: true,

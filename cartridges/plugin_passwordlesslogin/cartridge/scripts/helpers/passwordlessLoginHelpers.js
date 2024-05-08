@@ -1,5 +1,71 @@
 'use strict';
 
+const Site = require('dw/system/Site');
+const currentSite = Site.getCurrent();
+
+/**
+ * get site preference value by name
+ * @param {string} name - site preference name
+ * @returns {string|null} the site preference
+ */
+const getSitePreference = (name) => {
+    if (!name || !currentSite || !currentSite.preferences) return null;
+    var sitePrefValue = Object.hasOwnProperty.call(currentSite.preferences.custom, name) ? currentSite.getCustomPreferenceValue(name) : null;
+    if (sitePrefValue && Object.hasOwnProperty.call(sitePrefValue, 'value')) {
+        sitePrefValue = sitePrefValue.value;
+    }
+    return sitePrefValue;
+};
+
+/**
+ * gets default locale
+ * @return {string} the current locale
+ */
+const getCurrentLocale = () => {
+    var locale = request && request.locale ? request.locale : null;
+    if (!locale) {
+        locale = currentSite.getDefaultLocale();
+    }
+
+    if (locale === 'default') {
+        locale = require('dw/web/Resource').msg('config.defaultLocale', 'config', 'en_US');
+    }
+
+    return locale;
+};
+
+const getCallbackUrl = (secretKey) => {
+    const Logger = require('dw/system/Logger');
+    const URLAction = require('dw/web/URLAction');
+    const URLParameter = require('dw/web/URLParameter');
+    const URLUtils = require('dw/web/URLUtils');
+
+    const locale = getCurrentLocale();
+    const siteId = currentSite.getID();
+
+    if (!secretKey) {
+        secretKey = getSitePreference('passwordlessLoginCallbackSecretKey'); // eslint-disable-line no-param-reassign
+    }
+    const action = 'PasswordlessLogin-Callback';
+    const parameter = new URLParameter('key', secretKey);
+
+    // optional, used to set the hostname if http-host and https-host do not exist in the alias configuration
+    const hostName = getSitePreference('hostname');
+
+
+    try {
+        if (siteId && locale) {
+            if (hostName) {
+                return URLUtils.https(new URLAction(action, siteId, locale, hostName), parameter).toString();
+            }
+            return URLUtils.https(new URLAction(action, siteId, locale), parameter).toString();
+        }
+    } catch (ex) {
+        Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+    }
+    return URLUtils.https(action, 'key', secretKey).toString();
+}
+
 /**
  * Parse passwordless login callback post
  * @param {dw.system.Request} req - request object
@@ -127,6 +193,65 @@ const searchProfiles = (email) => {
 };
 
 /**
+ * Handles the authentication for passwordless login
+ * @param {Object} params - an object containing login and email
+ * @returns {Object} results object
+ */
+const handleAuth = ({login, email}) => {
+    const CustomerMgr = require('dw/customer/CustomerMgr');
+    const Resource = require('dw/web/Resource');
+    const status = {
+        OK: 'OK',
+        ERROR: 'ERROR',
+        MULTI: 'MULTI'
+    }
+    const result = {
+        status: status.OK,
+        loginId: null,
+        error: null,
+        profiles: []
+    };
+    const errorMessage = Resource.msg('error.message.passwordlesslogin.form', 'login', null);
+
+    if (!login && (!email || !validateEmail(email))) {
+        result.status = status.ERROR;
+        result.error = errorMessage;
+        return result;
+    }
+
+    var loginId = login || null;
+    if (!loginId && email) {
+        result.profiles = searchProfiles(email);
+        // if we have more than 1 matching profile, have customer select correct login
+        if (result.profiles.length === 1 && result.profiles[0] && result.profiles[0].login) {
+            loginId = result.profiles[0].login;
+        } else if (result.profiles.length > 1) {
+            result.status = status.MULTI;
+            result.message = Resource.msg('msg.passwordless.login.multi.heading', 'login', null);
+            return result;
+        }
+    }
+
+    // error if login has not been set
+    if (!loginId) {
+        result.status = status.ERROR;
+        result.error = errorMessage;
+        return result;
+    }
+
+    // error if no profile is found for the login
+    const pwdlessCustomer = CustomerMgr.getCustomerByLogin(loginId);
+    if (!pwdlessCustomer) {
+        result.status = status.ERROR;
+        result.error = errorMessage;
+        return result;
+    }
+
+    result.loginId = loginId;
+    return result;
+};
+
+/**
  * Sends the email with passwordless login instructions
  * @param {string} email - email for passwordless login
  * @param {string} passwordlessToken - password less token
@@ -134,7 +259,6 @@ const searchProfiles = (email) => {
  */
 const sendPasswordlessLoginEmail = (email, passwordlessToken, passwordlessCustomer) => {
     const Resource = require('dw/web/Resource');
-    const Site = require('dw/system/Site');
     const emailHelpers = require('*/cartridge/scripts/helpers/emailHelpers');
 
     var objectForEmail = {
@@ -176,6 +300,10 @@ const getUsidFromRefreshCookie = () => {
 };
 
 module.exports = {
+    getSitePreference,
+    getCurrentLocale,
+    getCallbackUrl,
+    handleAuth,
     getUsidFromRefreshCookie,
     parsePasswordlessLoginCallback,
     searchProfiles,

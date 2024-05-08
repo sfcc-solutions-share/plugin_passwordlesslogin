@@ -16,9 +16,10 @@ const ScapiModel = ({
     /**
      * Return SCAPI response for passwordless login auth customer
      * @param {string} loginId - Customer's login ID
+     * @param {string} usid - unique shopper id
      * @returns {Object} service response object
      */
-    authPasswordlessCustomer: function (loginId) {
+    authPasswordlessCustomer: function (loginId, usid) {
         var result = {
             success: false,
             usid: null
@@ -27,15 +28,18 @@ const ScapiModel = ({
         try {
             if (!loginId) return result;
 
-            var pwdlessRequestParams = {
-                loginId: loginId
-            };
+            var pwdlessRequestParams = { loginId: loginId };
 
             // get usid from guest refresh token if cookie is present
-            var usidResult = helpers.getUsidFromRefreshCookie();
-            if (usidResult && usidResult.usid) {
-                result.usid = usidResult.usid;
-                pwdlessRequestParams.usid = usidResult.usid;
+            if (!usid) {
+                var usidResult = helpers.getUsidFromRefreshCookie();
+                if (usidResult && usidResult.usid) {
+                    usid = usidResult.usid; // eslint-disable-line no-param-reassign
+                }
+            }
+            if (usid) {
+                result.usid = usid;
+                pwdlessRequestParams.usid = usid;
             }
 
             var requestContainer = ScapiServiceFactory.buildPwdlessAuthCustomerRequestContainer(pwdlessRequestParams);
