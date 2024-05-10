@@ -1,6 +1,70 @@
 'use strict';
 
-/* globals response */
+const Site = require('dw/system/Site');
+const currentSite = Site.getCurrent();
+
+/**
+ * get site preference value by name
+ * @param {string} name - site preference name
+ * @returns {string|null} the site preference
+ */
+const getSitePreference = (name) => {
+    if (!name || !currentSite || !currentSite.preferences) return null;
+    var sitePrefValue = Object.hasOwnProperty.call(currentSite.preferences.custom, name) ? currentSite.getCustomPreferenceValue(name) : null;
+    if (sitePrefValue && Object.hasOwnProperty.call(sitePrefValue, 'value')) {
+        sitePrefValue = sitePrefValue.value;
+    }
+    return sitePrefValue;
+};
+
+/**
+ * gets default locale
+ * @return {string} the current locale
+ */
+const getCurrentLocale = () => {
+    var locale = request && request.locale ? request.locale : null;
+    if (!locale) {
+        locale = currentSite.getDefaultLocale();
+    }
+
+    if (locale === 'default') {
+        locale = require('dw/web/Resource').msg('config.defaultLocale', 'config', 'en_US');
+    }
+
+    return locale;
+};
+
+const getCallbackUrl = (secretKey) => {
+    const Logger = require('dw/system/Logger');
+    const URLAction = require('dw/web/URLAction');
+    const URLParameter = require('dw/web/URLParameter');
+    const URLUtils = require('dw/web/URLUtils');
+
+    const locale = getCurrentLocale();
+    const siteId = currentSite.getID();
+
+    if (!secretKey) {
+        secretKey = getSitePreference('passwordlessLoginCallbackSecretKey'); // eslint-disable-line no-param-reassign
+    }
+    const action = 'PasswordlessLogin-Callback';
+    const parameter = new URLParameter('key', secretKey);
+
+    // optional, used to set the hostname if http-host and https-host do not exist in the alias configuration
+    const hostName = getSitePreference('hostname');
+
+
+    try {
+        if (siteId && locale) {
+            if (hostName) {
+                return URLUtils.https(new URLAction(action, siteId, locale, hostName), parameter).toString();
+            }
+            return URLUtils.https(new URLAction(action, siteId, locale), parameter).toString();
+        }
+    } catch (ex) {
+        Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+    }
+    return URLUtils.https(action, 'key', secretKey).toString();
+}
 
 /**
  * Parse passwordless login callback post
@@ -9,10 +73,20 @@
  */
 const parsePasswordlessLoginCallback = (req) => {
     const Logger = require('dw/system/Logger');
-    if (!req || !req.body) return {};
+    const Request = require('dw/system/Request');
     var parsedBody = {};
+    if (!req) return parsedBody;
+    var requestBody = null;
+
+    // updated to support req as an instance of dw.system.Request or as the SFRA req wrapper object
+    if (req instanceof Request && req.httpParameterMap) {
+        requestBody = req.httpParameterMap.requestBodyAsString;
+    } else if (req.body) {
+        requestBody = req.body;
+    }
+    if (!requestBody) return parsedBody;
     try {
-        parsedBody = JSON.parse(req.body);
+        parsedBody = JSON.parse(requestBody);
     } catch (ex) {
         Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
     }
@@ -33,7 +107,7 @@ const validateCallback = (parsedBody, secretKey) => {
     const login = parsedBody.login_id || null;
     const token = parsedBody.token || null;
     const customerId = parsedBody.customer_id || null;
-    const pwdlessCustomer = CustomerMgr.getCustomerByLogin(login);
+    const pwdlessCustomer = login ? CustomerMgr.getCustomerByLogin(login) : null;
 
     // check that secret key is valid
     const isSecretKeyValid = secretKey && decodeURIComponent(secretKey) === scapiConfig.CALLBACK_SECRET_KEY;
@@ -119,6 +193,65 @@ const searchProfiles = (email) => {
 };
 
 /**
+ * Handles the authentication for passwordless login
+ * @param {Object} params - an object containing login and email
+ * @returns {Object} results object
+ */
+const handleAuth = ({login, email}) => {
+    const CustomerMgr = require('dw/customer/CustomerMgr');
+    const Resource = require('dw/web/Resource');
+    const status = {
+        OK: 'OK',
+        ERROR: 'ERROR',
+        MULTI: 'MULTI'
+    }
+    const result = {
+        status: status.OK,
+        loginId: null,
+        error: null,
+        profiles: []
+    };
+    const errorMessage = Resource.msg('error.message.passwordlesslogin.form', 'login', null);
+
+    if (!login && (!email || !validateEmail(email))) {
+        result.status = status.ERROR;
+        result.error = errorMessage;
+        return result;
+    }
+
+    var loginId = login || null;
+    if (!loginId && email) {
+        result.profiles = searchProfiles(email);
+        // if we have more than 1 matching profile, have customer select correct login
+        if (result.profiles.length === 1 && result.profiles[0] && result.profiles[0].login) {
+            loginId = result.profiles[0].login;
+        } else if (result.profiles.length > 1) {
+            result.status = status.MULTI;
+            result.message = Resource.msg('msg.passwordless.login.multi.heading', 'login', null);
+            return result;
+        }
+    }
+
+    // error if login has not been set
+    if (!loginId) {
+        result.status = status.ERROR;
+        result.error = errorMessage;
+        return result;
+    }
+
+    // error if no profile is found for the login
+    const pwdlessCustomer = CustomerMgr.getCustomerByLogin(loginId);
+    if (!pwdlessCustomer) {
+        result.status = status.ERROR;
+        result.error = errorMessage;
+        return result;
+    }
+
+    result.loginId = loginId;
+    return result;
+};
+
+/**
  * Sends the email with passwordless login instructions
  * @param {string} email - email for passwordless login
  * @param {string} passwordlessToken - password less token
@@ -126,21 +259,11 @@ const searchProfiles = (email) => {
  */
 const sendPasswordlessLoginEmail = (email, passwordlessToken, passwordlessCustomer) => {
     const Resource = require('dw/web/Resource');
-    const Site = require('dw/system/Site');
-    const URLUtils = require('dw/web/URLUtils');
     const emailHelpers = require('*/cartridge/scripts/helpers/emailHelpers');
-    const restoreDataHelpers = require('*/cartridge/scripts/helpers/restoreDataHelpers');
-
-    var url = URLUtils.https('PasswordlessLogin-Login', 'token', passwordlessToken);
-    const savedData = restoreDataHelpers.getSavedData(passwordlessCustomer.profile);
-    if (savedData && savedData.usid) {
-        url = url.append('usid', savedData.usid);
-    }
 
     var objectForEmail = {
-        passwordlessToken: passwordlessToken,
-        firstName: passwordlessCustomer ? passwordlessCustomer.profile.firstName : null,
-        url: url,
+        passwordlessToken: passwordlessToken || '',
+        firstName: passwordlessCustomer && passwordlessCustomer.profile ? passwordlessCustomer.profile.firstName : null,
         passwordlessCustomer: passwordlessCustomer
     };
 
@@ -155,201 +278,34 @@ const sendPasswordlessLoginEmail = (email, passwordlessToken, passwordlessCustom
 };
 
 /**
- * save cookies to HTTP response
- * @param {Array} cookieStrings - array of set-Cookie header strings
- * @param {dw.system.Response} res - response object
- */
-const addCookiesToResponse = (cookieStrings, res) => {
-    const Cookie = require('dw/web/Cookie');
-
-    cookieStrings.toArray().forEach(function (cookieString) {
-        var cookieParts = cookieString.split(';');
-        var nameValue = cookieParts.shift().split('=');
-        var name = nameValue.shift();
-        var value = nameValue.join('=');
-        value = decodeURIComponent(value);
-        var newCookie = new Cookie(name, value);
-        cookieParts.forEach(function (part) {
-            var sides = part.split('=');
-            var key = sides.shift().trim().toLowerCase();
-            value = sides.join('=');
-            if (key === 'path') {
-                newCookie.setPath(value);
-            } else if (key === 'max-age') {
-                newCookie.setMaxAge(parseInt(value, 10));
-            } else if (key === 'secure') {
-                newCookie.setSecure(true);
-            } else if (key === 'httponly') {
-                newCookie.setHttpOnly(true);
-            } else if (key === 'version') {
-                newCookie.setVersion(value);
-            }
-        });
-        res.addHttpCookie(newCookie);
-    });
-};
-
-/**
- * Creates the cookie
- * @param {string} name - cookie to be created
- * @param {string} value - refresh_token to be set as value
- * @param {string} age - age of the cookie
- * @returns {{dw.web.Cookie}} - new persistent cookie
- */
-function createCookie(name, value, age) {
-    const Cookie = require('dw/web/Cookie');
-    var newCookie = new Cookie(name, value);
-    newCookie.setHttpOnly(false); // set as required for PWA hybrid solution
-    newCookie.setSecure(true);
-    newCookie.setMaxAge(age);
-    newCookie.setPath('/');
-    return newCookie;
-}
-
-/**
- * Retrieves cookie
- * @param {string}name - cookie to retrieve
- * @returns {dw.web.Cookie} retrieved cookie
- */
-const getCookie = (name) => {
-    var cookie;
-    var cookies = request.getHttpCookies();
-    var cookieCount = cookies.getCookieCount();
-    for (var i = 0; i < cookieCount; i++) {
-        if (name === cookies[i].getName()) {
-            cookie = cookies[i];
-            break;
-        }
-    }
-    return cookie;
-};
-
-/**
- * Removes cookie
- * @param {string} name - cookie to be removed
- * @param {dw.system.Response} resp - response object
- */
-function removeCookie(name, resp) {
-    var cookies = request.getHttpCookies();
-    var cookieCount = cookies.getCookieCount();
-    for (var i = 0; i < cookieCount; i++) {
-        if (name === cookies[i].getName()) {
-            var cookie = cookies[i];
-            cookie.value = '';
-            cookie.setMaxAge(0);
-            cookie.setPath('/');
-            resp.addHttpCookie(cookie);
-            break;
-        }
-    }
-}
-
-/**
- *  Check if the request URI is valid to be considered for guest login or registered user's token refresh
- *  @param {{string}}requestURI - the request URI
- *  @returns {{boolean}} indicating if the request URI is valid for guest login
- */
-const isValidRequestURI = (requestURI) => {
-    const excludedURIs = require('*/cartridge/scripts/config/SLASConfig').CONTROLLERS_TO_EXCLUDE;
-    for (var i = 0; i < excludedURIs.length; i++) {
-        if (requestURI.indexOf(excludedURIs[i]) !== -1) {
-            return false;
-        }
-    }
-    return true;
-};
-
-/**
- * saves session guard and refresh token cookie
- * @param {Object} res - response object
- * @param {string} refreshTokenName - refresh token name
- * @param {string} refreshToken - refresh token value
- */
-const saveRefreshCookie = (res, refreshTokenName, refreshToken) => {
-    const config = require('*/cartridge/scripts/config/SLASConfig');
-
-    // save the session guard cookie
-    res.addHttpCookie(createCookie(config.SESSION_GUARD_COOKIE_NAME, 1, config.SESSION_GUARD_COOKIE_AGE));
-
-    // save updated refresh token
-    res.addHttpCookie(createCookie(refreshTokenName, refreshToken, config.REFRESH_TOKEN_COOKIE_AGE));
-};
-
-/**
- * exchange JWT into a new session dwsid
- * @param {Object} res - response object
- * @param {Object} req - request object
- * @param {string} accessToken - SLAS access token
- * @returns {Object} results object
- */
-const executeSessionBridge = (res, req, accessToken) => {
-    const Request = require('dw/system/Request');
-    const scapiModel = require('*/cartridge/models/scapiModel');
-
-    const result = { success: false };
-    if (!accessToken) return result;
-
-    // exchange JWT into a new session dwsid
-    var remoteAddress = req instanceof Request ? req.httpRemoteAddress : req.remoteAddress;
-    const jwtResult = scapiModel.getSessionBridge(accessToken, remoteAddress);
-
-    // add the cookies to the current response object
-    if (jwtResult.success && jwtResult.cookies) {
-        addCookiesToResponse(jwtResult.cookies, res);
-        return jwtResult;
-    }
-
-    require('dw/system/Logger').error('Exception: Could not establish session using session bridge, check the service response');
-    return result;
-};
-
-/**
  * get usid from guest refresh token if cookie is present
  * @returns {Object} javascript results object
  */
 const getUsidFromRefreshCookie = () => {
-    const slasConfig = require('*/cartridge/scripts/config/SLASConfig');
-    const scapiModel = require('*/cartridge/models/scapiModel');
+    const config = require('*/cartridge/scripts/config/SLASConfig');
+    const slasAuthHelper = require('*/cartridge/scripts/helpers/slasAuthHelper');
 
     const result = { usid: null };
-    const guestRefreshTokenCookie = getCookie(slasConfig.REFRESH_TOKEN_COOKIE_NAME_GUEST);
-    if (!guestRefreshTokenCookie || !guestRefreshTokenCookie.value) {
-        return result;
-    }
+    var usidCookie = slasAuthHelper.getCookie(config.USID_COOKIE_NAME);
+    var guestRefreshTokenCookie = slasAuthHelper.getCookie(config.REFRESH_TOKEN_COOKIE_NAME_GUEST);
 
-    const refreshTokenResult = scapiModel.getSLASUserAccessToken({
-        refresh_token: guestRefreshTokenCookie.value,
-        grant_type: slasConfig.GRANT_TYPE_REFRESH_TOKEN
-    });
-    if (refreshTokenResult
-        && refreshTokenResult.responseObject
-        && refreshTokenResult.responseObject.usid
-        && refreshTokenResult.responseObject.refresh_token) {
-        // save updated refresh token
-        response.addHttpCookie(
-            createCookie(
-                slasConfig.REFRESH_TOKEN_COOKIE_NAME_GUEST,
-                refreshTokenResult.responseObject.refresh_token,
-                slasConfig.REFRESH_TOKEN_COOKIE_AGE
-            )
-        );
-
-        result.usid = refreshTokenResult.responseObject.usid;
+    if (usidCookie && usidCookie.value) {
+        result.usid = usidCookie.value;
+    } else if (guestRefreshTokenCookie && guestRefreshTokenCookie.value) {
+        var refreshTokenLogin = slasAuthHelper.getSLASAccessTokenForRefreshLogin(guestRefreshTokenCookie.value);
+        result.usid = refreshTokenLogin.usid;
     }
 
     return result;
 };
 
 module.exports = {
-    addCookiesToResponse,
-    createCookie,
-    executeSessionBridge,
-    getCookie,
+    getSitePreference,
+    getCurrentLocale,
+    getCallbackUrl,
+    handleAuth,
     getUsidFromRefreshCookie,
-    removeCookie,
-    isValidRequestURI,
     parsePasswordlessLoginCallback,
-    saveRefreshCookie,
     searchProfiles,
     sendPasswordlessLoginEmail,
     validateCallback,

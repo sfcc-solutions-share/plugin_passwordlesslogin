@@ -1,3 +1,7 @@
+'use strict';
+
+const crypto = require('crypto');
+
 /**
  * add cartridge name to the site cartridge path
  * @param env
@@ -56,15 +60,10 @@ const removeSiteFromCartridgePath = async ({ env, logger }, cartridgeName, siteI
  */
 const getInstanceType = (env) => {
     if (!env || !env.server) return 'sandbox';
-    if (env.server.includes('dx.commercecloud')) {
-        return 'sandbox';
-    } else if (env.server.includes('staging')) {
-        return 'staging';
-    } else if (env.server.includes('development')) {
-        return 'development';
-    } else if (env.server.includes('production')) {
-        return 'production';
-    }
+    if (env.server.includes('dx.commercecloud')) return 'sandbox';
+    if (env.server.includes('staging')) return 'staging';
+    if (env.server.includes('development')) return 'development';
+    if (env.server.includes('production')) return 'production';
     return 'sandbox';
 };
 
@@ -92,8 +91,59 @@ const updateSitePreferences = async ({ env, logger }, siteIds = [], sitePreferen
     }
 };
 
+/**
+ * create UUID for private client ID and secret
+ * @returns {string} UUID
+ */
+const uuid4 = () => {
+    var rnd = crypto.randomBytes(16);
+    rnd[6] = (rnd[6] & 0x0f) | 0x40;
+    rnd[8] = (rnd[8] & 0x3f) | 0x80;
+    rnd = rnd.toString('hex').match(/(.{8})(.{4})(.{4})(.{4})(.{12})/);
+    rnd.shift();
+    return rnd.join('-');
+};
+
+const getTenant = (env, vars) => {
+    if (vars.orgID) {
+        return vars.orgID.replace('f_ecom_', '');
+    }
+    return env.server.split('.').shift().replace('-', '_');
+};
+
+/**
+ * Retrieve all applicable locales for the given site ID
+ * @param {object} args
+ * @param {import('@SalesforceCommerceCloud/b2c-tools').Environment} args.env
+ * @param {import('@SalesforceCommerceCloud/b2c-tools').logger} args.logger
+ * @param {string} siteId - the site ID
+ * @returns {Promise<string[]>}
+ */
+const getLocaleIds = async ({ env, logger }, siteId) => {
+    const localeIds = ['default', 'en_US'];
+    try {
+        const locales = await env.ocapi.get(`sites/${siteId}/locale_info/locales`);
+        if (locales.data && locales.data.hits && locales.data.hits.length) {
+            locales.data.hits.forEach((locale) => {
+                let localeId = locale.id.replace('-', '_');
+                if (localeIds.indexOf(localeId) === -1) {
+                    localeIds.push(localeId);
+                }
+            });
+        }
+    } catch (e) {
+        logger.debug(e);
+        logger.warn(`Error retrieving locale IDs for site: ${siteId}`);
+    }
+
+    return localeIds;
+};
+
 module.exports = {
-    addToSiteCartridgePath: addToSiteCartridgePath,
-    removeSiteFromCartridgePath: removeSiteFromCartridgePath,
-    updateSitePreferences: updateSitePreferences
+    addToSiteCartridgePath,
+    removeSiteFromCartridgePath,
+    updateSitePreferences,
+    uuid4,
+    getTenant,
+    getLocaleIds
 };

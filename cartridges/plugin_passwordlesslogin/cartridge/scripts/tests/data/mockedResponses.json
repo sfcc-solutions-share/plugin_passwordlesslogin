@@ -1,21 +1,4 @@
 {
-    "userAccessToken": {
-        "success": {
-            "access_token": "eyJ2ZXIiOiIxLjAiLCJqa3UiOiJzbGFzL3Byb2QvenpjdV8xNTAiLCJraWQiOiJjZTYwZDQ4OC04MjgzLTRiYWUtYTU0Yi0zOTFhZGE0N2U0MGUiLCJ0eXAiOiJqd3QiLCJjbHYiOiJKMi4zLjQiLCJhbGciOiJFUzI1NiJ9.eyJhdXQiOiJHVUlEIiwic2NwIjoic2ZjYy5zaG9wcGVyLWJhc2tldHMtb3JkZXJzLnJ3IHNmY2MucHdkbGVzc19sb2dpbiIsInN1YiI6ImNjLXNsYXM6Onp6Y3VfMTUwOjpzY2lkOmZhNTI2ZWY3LTJiYWQtNDRlZi05ODE0LWQ3NzhhMzkzMTg0Njo6dXNpZDo5MjY4Zjg2Mi00OTRkLTRmZmYtOTlmMy1jZWE1ZmZmZTQ0NDQiLCJjdHgiOiJzbGFzIiwiaXNzIjoic2xhcy9wcm9kL3p6Y3VfMTUwIiwiaXN0IjoxLCJhdWQiOiJjb21tZXJjZWNsb3VkL3Byb2QvenpjdV8xNTAiLCJuYmYiOjE2NzI4Nzc0MTIsInN0eSI6IlVzZXIiLCJpc2IiOiJ1aWRvOnNsYXM6OnVwbjpHdWVzdDo6dWlkbjpHdWVzdCBVc2VyOjpnY2lkOmFibXJnMG1ldzJsSGdSbGJJWXhhWVl4S3hLOjpjaGlkOlJlZkFyY2giLCJleHAiOjE2NzI4NzkyNDIsImlhdCI6MTY3Mjg3NzQ0MiwianRpIjoiQzJDNzAwMzY4NTEwMTk4ODcwNTA1ODMwODUyNDkzMDk4NTU5MDEwIn0.d6duUgDLlE1HhpIyeSgSmvrlRxt5a19YEaEQfUtzMgwsdxEvGaiSZuJmGlbHqJEKo7gqRaWBBcv9jPjuTlj3bg",
-            "id_token": "",
-            "refresh_token": "mWBVCbUNQdWHfrSiNvQki-s_kp-P69unXQeJqgYrdv8",
-            "expires_in": 1800,
-            "token_type": "BEARER",
-            "usid": "9268f862-494d-4fff-99f3-cea5fffe4444",
-            "customer_id": "abmrg0mew2lHgRlbIYxaYYxKxK",
-            "enc_user_id": "adb831a7fdd83dd1e2a309ce7591dff8",
-            "idp_access_token": null
-        },
-        "error": {
-            "status_code": "401 UNAUTHORIZED",
-            "message": "Client Authentication failed"
-        }
-    },
     "passwordlessAuthCustomer": {
         "error": {
             "status_code": "400 BAD_REQUEST",
@@ -37,90 +20,6 @@
         "error": {
             "status_code": "401 UNAUTHORIZED",
             "message": "Invalid token(u)"
-        }
-    },
-    "mergeBasket": {
-        "success": {
-            "adjustedMerchandizeTotalTax": 2.45,
-            "adjustedShippingTotalTax": null,
-            "agentBasket": false,
-            "basketId": "be8c6575a6f5a964b46ed5f2d7",
-            "creationDate": "2023-01-05T00:13:10.095Z",
-            "currency": "USD",
-            "customerInfo": {
-                "customerId": "bctl4opkzJblS7Ia0sRN08ykQ9",
-                "customerNo": "00000001",
-                "email": ""
-            },
-            "lastModified": "2023-01-05T00:13:10.205Z",
-            "merchandizeTotalTax": 2.45,
-            "notes": {},
-            "orderTotal": null,
-            "productItems": [
-                {
-                    "adjustedTax": 2.45,
-                    "basePrice": 49.00,
-                    "bonusProductLineItem": false,
-                    "gift": false,
-                    "inventoryId": "inventory_m",
-                    "itemId": "9a9bd3007333816a12bcd6df5d",
-                    "itemText": "Swing Tank",
-                    "price": 49.00,
-                    "priceAfterItemDiscount": 49.00,
-                    "priceAfterOrderDiscount": 49.00,
-                    "productId": "701643473908M",
-                    "productName": "Swing Tank",
-                    "quantity": 1,
-                    "shipmentId": "me",
-                    "tax": 2.45,
-                    "taxBasis": 49.00,
-                    "taxClassId": "standard",
-                    "taxRate": 0.05
-                }
-            ],
-            "productSubTotal": 49.00,
-            "productTotal": 49.00,
-            "shipments": [
-                {
-                    "adjustedMerchandizeTotalTax": 2.45,
-                    "adjustedShippingTotalTax": null,
-                    "gift": false,
-                    "merchandizeTotalTax": 2.45,
-                    "productSubTotal": 49.00,
-                    "productTotal": 49.00,
-                    "shipmentId": "me",
-                    "shipmentTotal": null,
-                    "shippingStatus": "not_shipped",
-                    "shippingTotal": null,
-                    "shippingTotalTax": null,
-                    "taxTotal": null
-                }
-            ],
-            "shippingItems": [
-                {
-                    "adjustedTax": null,
-                    "basePrice": null,
-                    "itemId": "8b8022a4d8d19ab8bcf182e491",
-                    "itemText": "Shipping",
-                    "price": null,
-                    "priceAfterItemDiscount": null,
-                    "shipmentId": "me",
-                    "tax": null,
-                    "taxBasis": null,
-                    "taxClassId": null,
-                    "taxRate": 0.05
-                }
-            ],
-            "shippingTotal": null,
-            "shippingTotalTax": null,
-            "taxation": "net",
-            "taxTotal": null
-        },
-        "error": {
-            "title": "Source Basket",
-            "type": "https://api.commercecloud.salesforce.com/documentation/error/v1/errors/source-basket",
-            "detail": "The previous customer with ID 'abk0sWxHFKwusRxepFxaYYwrw0' has no active basket.",
-            "customerId": "abk0sWxHFKwusRxepFxaYYwrw0"
         }
     }
 }

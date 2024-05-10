@@ -1,23 +1,77 @@
 {
     "root": true,
-    "extends": "airbnb-base/legacy",
+    "extends": [
+        "airbnb-base/legacy",
+        "prettier"
+    ],
     "parserOptions": {
         "ecmaVersion": 2018
     },
     "globals": {
         "customer": true,
+        "dw": true,
+        "response": true,
         "request": true,
         "session": true
     },
     "rules": {
         "import/no-unresolved": "off",
-        "indent": ["error", 4, { "SwitchCase": 1, "VariableDeclarator": 1 }],
+        "indent": [
+            "error",
+            4,
+            {
+                "SwitchCase": 1,
+                "VariableDeclarator": 1
+            }
+        ],
         "func-names": "off",
         "require-jsdoc": "error",
-        "valid-jsdoc": ["error", { "preferType": { "Boolean": "boolean", "Number": "number", "object": "Object", "String": "string" }, "requireReturn": false}],
+        "valid-jsdoc": [
+            "error",
+            {
+                "preferType": {
+                    "Boolean": "boolean",
+                    "Number": "number",
+                    "object": "Object",
+                    "String": "string"
+                },
+                "requireReturn": false
+            }
+        ],
         "vars-on-top": "off",
         "global-require": "off",
-        "no-shadow": ["error", { "allow": ["err", "callback"]}],
-        "max-len": "off"
-    }
+        "no-shadow": [
+            "error",
+            {
+                "allow": [
+                    "err",
+                    "callback"
+                ]
+            }
+        ],
+        "max-len": "off",
+        "no-plusplus": "off",
+        "no-bitwise": "off"
+    },
+    "overrides": [
+        {
+            "files": [
+                "features/*/*.js",
+                "features/*/scripts/**/*.js",
+                "features/*/migrations/**/*.js"
+            ],
+            "parserOptions": {
+                "ecmaVersion": 2020
+            },
+            "env": {
+                "node": true
+            },
+            "rules": {
+                "default-param-last": "off",
+                "no-await-in-loop": "off",
+                "no-console": "off",
+                "no-restricted-syntax": "off"
+            }
+        }
+    ]
 }

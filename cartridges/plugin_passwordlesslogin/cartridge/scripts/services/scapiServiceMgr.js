@@ -15,4 +15,3 @@ const ScapiServiceConfig = require('*/cartridge/scripts/services/scapiServiceCon
 module.exports.getScapiService = function (serviceId) {
     return LocalServiceRegistry.createService(serviceId, ScapiServiceConfig.ScapiConfig);
 };
-
