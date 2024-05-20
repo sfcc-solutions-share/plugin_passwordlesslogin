@@ -52,7 +52,6 @@ const getCallbackUrl = (secretKey) => {
     // optional, used to set the hostname if http-host and https-host do not exist in the alias configuration
     const hostName = getSitePreference('hostname');
 
-
     try {
         if (siteId && locale) {
             if (hostName) {
