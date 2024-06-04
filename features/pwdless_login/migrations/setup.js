@@ -10,7 +10,7 @@ module.exports = {
             vars.appliedSites = [];
         }
 
-        if (!vars.appliedSites.includes(vars.siteId)) {
+        if (vars.siteId && !vars.appliedSites.includes(vars.siteId)) {
             vars.appliedSites.push(vars.siteId);
         }
 

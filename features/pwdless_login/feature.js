@@ -99,6 +99,7 @@ module.exports = {
         let defaultClientId = uuid4();
         let defaultClientSecret = uuid4().replace(/-/g, '');
         let defaultCallbackSecret = uuid4().replace(/-/g, '');
+        let defaultStorefrontPassword = uuid4().replace(/-/g, '');
 
         // if the job has run at least once, use different defaults
         if (vars.appliedSites) {
@@ -119,6 +120,9 @@ module.exports = {
             }
             if (!vars.pwdlessLoginCallbackSecretKey) {
                 vars.pwdlessLoginCallbackSecretKey = defaultCallbackSecret;
+            }
+            if (!vars.storefrontPassword) {
+                vars.storefrontPassword = defaultStorefrontPassword;
             }
             vars.deleteClientOnFeatureRemoval = false;
         }
@@ -155,7 +159,7 @@ module.exports = {
             {
                 name: 'storefrontPassword',
                 message: 'Storefront Password?',
-                default: uuid4().replace(/-/g, ''),
+                default: defaultStorefrontPassword,
                 type: 'password',
                 mask: '*'
             },
