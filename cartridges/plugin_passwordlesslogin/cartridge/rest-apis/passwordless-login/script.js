@@ -23,6 +23,13 @@ exports.authorizeCustomer = function () {
         var loginId = null;
 
         const handleAuthResult = helpers.handleAuth({ login, email });
+
+        // if the email is not found, skip SCAPI call, do not let user know email is not in the system
+        if (handleAuthResult.status === 'NOT_FOUND') {
+            return apiResponse.render();
+        }
+
+        // handle error
         if (handleAuthResult.status === 'ERROR') {
             apiResponse = RESTResponseMgr.createError(400, 'bad-request', 'Bad Request', handleAuthResult.error || errorMessage);
             return apiResponse.render();
