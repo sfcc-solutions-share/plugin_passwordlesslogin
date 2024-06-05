@@ -63,11 +63,29 @@ server.post(
         var receivedMsgBodyParams = new HashMap();
         receivedMsgBodyParams.profiles = [];
         receivedMsgBodyParams.reentryEndpoint = reentryEndpoint;
+        const successObject = {
+            success: true,
+            showTokenForm: true,
+            usid: null,
+            receivedMsgHeading: receivedMsgHeading,
+            receivedMsgBody: template.render(receivedMsgBodyParams).text,
+            buttonText: buttonText,
+            redirectUrl: URLUtils.url('PasswordlessLogin-Login').toString()
+        };
 
+        // if the email is not found, skip SCAPI call, do not let user know email is not in the system
+        if (handleAuthResult.status === 'NOT_FOUND') {
+            res.json(successObject);
+            return next();
+        }
+
+        // handle error
         if (handleAuthResult.status === 'ERROR') {
             res.json(createErrorResponse(source, handleAuthResult.error || errorMessage));
             return next();
         }
+
+        // multiple profiles found, show the user a list of profiles to choose from
         if (handleAuthResult.status === 'MULTI') {
             receivedMsgBodyParams.profiles = handleAuthResult.profiles;
             res.json({
@@ -80,15 +98,8 @@ server.post(
 
         const authResult = scapiModel.authPasswordlessCustomer(handleAuthResult.loginId);
         if (authResult.success) {
-            res.json({
-                success: true,
-                showTokenForm: true,
-                usid: authResult.usid || null,
-                receivedMsgHeading: receivedMsgHeading,
-                receivedMsgBody: template.render(receivedMsgBodyParams).text,
-                buttonText: buttonText,
-                redirectUrl: URLUtils.url('PasswordlessLogin-Login').toString()
-            });
+            successObject.usid = authResult.usid || null;
+            res.json(successObject);
         } else {
             res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.auth', 'login', null)));
         }

@@ -202,7 +202,8 @@ const handleAuth = ({login, email}) => {
     const status = {
         OK: 'OK',
         ERROR: 'ERROR',
-        MULTI: 'MULTI'
+        MULTI: 'MULTI',
+        NOT_FOUND: 'NOT_FOUND'
     }
     const result = {
         status: status.OK,
@@ -233,7 +234,7 @@ const handleAuth = ({login, email}) => {
 
     // error if login has not been set
     if (!loginId) {
-        result.status = status.ERROR;
+        result.status = status.NOT_FOUND;
         result.error = errorMessage;
         return result;
     }
@@ -241,7 +242,7 @@ const handleAuth = ({login, email}) => {
     // error if no profile is found for the login
     const pwdlessCustomer = CustomerMgr.getCustomerByLogin(loginId);
     if (!pwdlessCustomer) {
-        result.status = status.ERROR;
+        result.status = status.NOT_FOUND;
         result.error = errorMessage;
         return result;
     }
