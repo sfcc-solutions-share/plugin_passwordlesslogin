@@ -62,6 +62,23 @@ async function deleteSLASClient({ env, logger, vars }) {
     }
 }
 
+const getInstalledSites = async (env) => {
+    var installedSites = [];
+    try {
+        const sites = await env.ocapi.get('sites');
+        for (let site of sites.data.data) {
+            var siteInfo = await env.ocapi.get(`sites/${site.id}`);
+            var cartridges = siteInfo.data.cartridges.split(':');
+            if (cartridges.includes('plugin_passwordlesslogin')) {
+                installedSites.push(site.id);
+            }
+        }
+    } catch (e) {
+        // ignore
+    }
+    return installedSites;
+};
+
 module.exports = {
     featureName: 'Passwordless Login',
     secretVars: [
@@ -96,6 +113,10 @@ module.exports = {
         let sites = await env.ocapi.get('sites');
         let siteIds = sites.data.data.map(s => s.id);
         let defaultSite = siteIds && siteIds.length ? siteIds[0] : null;
+        let installedSites = await getInstalledSites(env);
+        if (installedSites.length) {
+            defaultSite = installedSites[0];
+        }
         let defaultClientId = uuid4();
         let defaultClientSecret = uuid4().replace(/-/g, '');
         let defaultCallbackSecret = uuid4().replace(/-/g, '');
@@ -197,15 +218,7 @@ module.exports = {
     // eslint-disable-next-line no-unused-vars
     remove: async function ({ env, logger, helpers, vars }) {
         // get installed sites
-        var installedSites = [];
-        const sites = await env.ocapi.get('sites');
-        for (let site of sites.data.data) {
-            var siteInfo = await env.ocapi.get(`sites/${site.id}`);
-            var cartridges = siteInfo.data.cartridges.split(':');
-            if (cartridges.includes('plugin_passwordlesslogin')) {
-                installedSites.push(site.id);
-            }
-        }
+        var installedSites = await getInstalledSites(env);
 
         if (installedSites.length) {
             // remove from cartridge paths
