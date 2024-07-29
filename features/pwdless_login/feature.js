@@ -101,11 +101,6 @@ module.exports = {
         let defaultCallbackSecret = uuid4().replace(/-/g, '');
         let defaultStorefrontPassword = uuid4().replace(/-/g, '');
 
-        // if the job has run at least once, use different defaults
-        if (vars.appliedSites) {
-            defaultSite = vars.appliedSites[vars.appliedSites.length - 1];
-        }
-
         // ensure vars are set in non-interactive mode (CI)
         // so the questions do not throw an exception and fail the run
         if (!process.stdin.isTTY) {
@@ -186,6 +181,7 @@ module.exports = {
      */
     finish: async function ({ vars }) {
         // delete vars so that they do not default on subsequent runs
+        delete vars.appliedSites;
         delete vars.siteId;
         delete vars.isSlasPluginEnabled;
     },

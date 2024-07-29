@@ -5,22 +5,17 @@ const PWDLESS_LOGIN_META = '_pwdless_login_meta';
 
 module.exports = {
     beforeAll: async function ({ env, logger, helpers, vars }) {
-        // init vars
-        if (!vars.appliedSites) {
-            vars.appliedSites = [];
-        }
-
-        if (vars.siteId && !vars.appliedSites.includes(vars.siteId)) {
-            vars.appliedSites.push(vars.siteId);
-        }
-
         // set isSlasPluginEnabled based on cartridge path
         vars.isSlasPluginEnabled = false;
         if (vars.siteId) {
-            let siteInfo = await env.ocapi.get(`sites/${vars.siteId}`);
-            let cartridges = siteInfo.data.cartridges.split(':');
-            if (cartridges.includes('plugin_slas')) {
-                vars.isSlasPluginEnabled = true;
+            try {
+                let siteInfo = await env.ocapi.get(`sites/${vars.siteId}`);
+                let cartridges = siteInfo.data.cartridges.split(':');
+                if (cartridges.includes('plugin_slas')) {
+                    vars.isSlasPluginEnabled = true;
+                }
+            } catch (e) {
+                logger.warn(`error determining if plugin_slas is present for siteId: ${vars.siteId}`);
             }
         }
 
