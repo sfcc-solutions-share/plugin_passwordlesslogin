@@ -9,6 +9,9 @@ const CALLBACK_SECRET_KEY = helpers.getSitePreference('passwordlessLoginCallback
 const OCAPI_VERSION = helpers.getSitePreference('ocapiVersion');
 const multiSiteSupportEnabled = helpers.getSitePreference('supportMultiSite');
 
+// optional, used to set the hostname if http-host and https-host do not exist in the alias configuration
+const hostName = helpers.getSitePreference('hostname') || currentSite.httpsHostName;
+
 module.exports = {
     SERVICE_IDS: {
         AUTH: 'plugin_slas.generic.scapi.auth',
@@ -110,7 +113,7 @@ module.exports = {
         // The request URI used to fetch OCAPI Session in bridge service - SLAS
         OCAPI_SESSION_BRIDGE_URI_SLAS:
             'https://' +
-            currentSite.httpsHostName +
+            hostName +
             '/s/' +
             currentSite.ID +
             '/dw/shop/v' +
