@@ -7,7 +7,7 @@
     "siteimport:zip": "cd features/pwdless_login/migrations/ && bestzip _pwdless_login_meta.zip _pwdless_login_meta/* && shx mv _pwdless_login_meta.zip ../../../_pwdless_login_meta.zip",
     "lint": "sgmf-scripts --lint js && sgmf-scripts --lint css",
     "upload": "sgmf-scripts --upload -- ",
-    "uploadCartridge": "sgmf-scripts --uploadCartridge plugin_passwordlesslogin && sgmf-scripts --uploadCartridge plugin_slas_lite",
+    "uploadCartridge": "sgmf-scripts --uploadCartridge plugin_passwordlesslogin",
     "compile:js": "sgmf-scripts --compile js",
     "compile:scss": "sgmf-scripts --compile css",
     "build": "npm run compile:js && npm run compile:scss",

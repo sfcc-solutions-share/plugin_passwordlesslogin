@@ -63,7 +63,8 @@ const ScapiConfig = {
     },
     parseResponse: function (service, serviceResponse) {
         if (serviceResponse && serviceResponse.statusCode >= 200 && serviceResponse.statusCode < 300) {
-            if (this.serviceAction === scapiServiceFactory.ACTIONS.PWDLESS_ACCESS_TOKEN) {
+            if (this.serviceAction === scapiServiceFactory.ACTIONS.PWDLESS_ACCESS_TOKEN
+                || this.serviceAction === scapiServiceFactory.ACTIONS.SAVE_SESSION_VARS) {
                 return serviceHelpers.parseJsonResponse(serviceResponse);
             }
             return serviceResponse;

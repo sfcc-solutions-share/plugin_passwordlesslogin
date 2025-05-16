@@ -112,7 +112,7 @@ module.exports = {
         // set list of sites
         let sites = await env.ocapi.get('sites');
         let siteIds = sites.data.data.map(s => s.id);
-        let defaultSite = siteIds && siteIds.length ? siteIds[0] : null;
+        let defaultSite = siteIds && siteIds.length ? siteIds[0] : 'nto';
         let installedSites = await getInstalledSites(env);
         if (installedSites.length) {
             defaultSite = installedSites[0];
@@ -204,7 +204,6 @@ module.exports = {
         // delete vars so that they do not default on subsequent runs
         delete vars.appliedSites;
         delete vars.siteId;
-        delete vars.isSlasPluginEnabled;
     },
 
     /**
@@ -223,7 +222,6 @@ module.exports = {
         if (installedSites.length) {
             // remove from cartridge paths
             await removeSiteFromCartridgePath({ env, logger }, 'plugin_passwordlesslogin', installedSites);
-            await removeSiteFromCartridgePath({ env, logger }, 'plugin_slas_lite', installedSites);
 
             // disable site preference
             await updateSitePreferences({ env, logger }, installedSites, PWDLESS_LOGIN.SITE_PREF_GROUP, {

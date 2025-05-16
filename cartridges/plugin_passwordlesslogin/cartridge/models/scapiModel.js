@@ -6,11 +6,22 @@
  */
 
 /* Script Modules */
+const HashMap = require('dw/util/HashMap')
 const Logger = require('dw/system/Logger').getLogger('SCAPI_API');
 const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
 const ScapiServiceFactory = require('*/cartridge/scripts/util/scapiServiceFactory');
 const ScapiServiceMgr = require('*/cartridge/scripts/services/scapiServiceMgr');
 const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
+
+const getNormalizedHeaders = function (headers) {
+    const normalizedHeaders = new HashMap();
+    if (headers && !headers.isEmpty()) {
+        Array.from(headers.entrySet()).forEach((entry) => {
+            normalizedHeaders.put(entry.key.toLowerCase(), entry.value);
+        });
+    }
+    return normalizedHeaders;
+};
 
 const ScapiModel = ({
     /**
@@ -89,6 +100,58 @@ const ScapiModel = ({
             Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
         }
         return result;
+    },
+
+    /**
+     * Merge guest cart with registered user's cart for passwordless login
+     * @param {string} token - customer's passwordless login token
+     * @returns {Object} service response object
+     */
+    mergeBasket: function (token) {
+        var result = {
+            success: false
+        };
+
+        try {
+            if (!token) return result;
+            var requestContainer = ScapiServiceFactory.buildMergeBasketRequestContainer({
+                token: token
+            });
+            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.SCAPI);
+            var serviceResult = scapiService.call(requestContainer);
+            if (serviceResult.isOk()) {
+                result.success = true;
+            }
+        } catch (e) {
+            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+        }
+        return result;
+    },
+
+    /**
+     * Calls internal controller service to set session variables and apply response cookies
+     * @param {Object} parameters - service parameters
+     * @returns {Object} service response object
+     */
+    saveSessionVars: function (parameters) {
+        try {
+            var requestContainer = ScapiServiceFactory.buildSaveSessionVarsRequestContainer(parameters);
+            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.INTERNAL_CONTROLLER);
+            var serviceResult = scapiService.call(requestContainer);
+            var serviceObject = serviceResult ? serviceResult.getObject() : null;
+            var result = {
+                body: serviceResult.isOk() && serviceObject && serviceObject.responseObject ? serviceObject.responseObject : scapiService.client.text,
+                headers: getNormalizedHeaders(scapiService.client.responseHeaders),
+                ok: serviceResult.isOk(),
+                status: scapiService.client.statusCode,
+                statusText: scapiService.client.statusMessage,
+                errorText: scapiService.client.errorText
+            }
+            return result;
+        } catch (e) {
+            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+        }
+        return null;
     }
 });
 

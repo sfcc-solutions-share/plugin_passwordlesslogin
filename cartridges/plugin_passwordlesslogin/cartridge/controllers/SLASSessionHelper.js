@@ -2,7 +2,7 @@
 
 var server = require('server');
 var authController = require('*/cartridge/scripts/middleware/authController');
-var helpers = require('*/cartridge/scripts/helpers/slasSessionHelpers');
+var helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
 
 /**
  * SLASSessionHelper-SaveSession : This endpoint is called in slasAuthHelper
@@ -12,14 +12,12 @@ var helpers = require('*/cartridge/scripts/helpers/slasSessionHelpers');
  * @function
  * @memberof SLASSessionHelper
  * @param {middleware} - server.middleware.https
- * @param {middleware} - authController.validateRestoreSessionVarsEnabled
  * @param {middleware} - authController.authController
  * @param {serverfunction} - post
  */
 server.post(
     'SaveSession',
     server.middleware.https,
-    authController.validateRestoreSessionVarsEnabled,
     authController.authController,
     function (req, res, next) {
         var viewData = res.getViewData();
