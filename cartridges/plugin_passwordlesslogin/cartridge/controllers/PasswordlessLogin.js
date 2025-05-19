@@ -149,11 +149,9 @@ server.use('Login',
         const BasketMgr = require('dw/order/BasketMgr');
         const Logger = require('dw/system/Logger');
         const Resource = require('dw/web/Resource');
-        const cartMergeService = require('*/cartridge/scripts/services/CartMergeService');
-        const config = require('*/cartridge/scripts/config/SLASConfig');
+        const config = require('*/cartridge/scripts/config/scapiConfig');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
         const scapiModel = require('*/cartridge/models/scapiModel');
-        const slasAuthHelper = require('*/cartridge/scripts/helpers/slasAuthHelper');
 
         var source = req.querystring.source || req.form.source || 'form';
         var token = req.querystring.token || req.querystring.Token || req.form.token;
@@ -205,38 +203,22 @@ server.use('Login',
             return next();
         }
 
-        var ocapiSessionBridgeCookies = {};
+        var responseCookies = {};
         try {
-            ocapiSessionBridgeCookies = slasAuthHelper.getOCAPISessionBridgeCookies(authResult.accessToken, req.remoteAddress);
+            responseCookies = helpers.setSessionVarsAndCookies(authResult);
             if (BasketMgr.getCurrentBasket() && usid) {
-                cartMergeService.mergeBasket(authResult.accessToken);
+                scapiModel.mergeBasket(authResult.accessToken)
             }
         } catch (e) {
             Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
         }
 
-        var cookiesToSet = ocapiSessionBridgeCookies;
-        if (config.SAVE_REFRESH_TOKEN_ALWAYS) {
-            cookiesToSet[config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED] = {
-                value: authResult.refreshToken,
-                maxAge: authResult.refreshTokenExpiresIn
-            };
-        }
+        var cookiesToSet = responseCookies;
 
-        cookiesToSet[config.SESSION_GUARD_COOKIE_NAME] = {
-            value: 1,
-            maxAge: config.SESSION_GUARD_COOKIE_AGE
-        };
-
-        cookiesToSet[config.ACCESS_TOKEN_COOKIE_NAME] = {
-            value: authResult.accessToken,
-            maxAge: config.ACCESS_TOKEN_COOKIE_AGE
-        };
-
-        slasAuthHelper.setCookiesToResponse(cookiesToSet, res.base);
+        helpers.setCookiesToResponse(cookiesToSet, res.base);
 
         cookiesToRemove.forEach(function (cookie) {
-            slasAuthHelper.removeCookie(cookie, res.base);
+            helpers.removeCookie(cookie, res.base);
         });
 
         var redirectUrl = require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(rurl, req.session.privacyCache, false).toString();

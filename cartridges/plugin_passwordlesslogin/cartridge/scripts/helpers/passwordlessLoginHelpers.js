@@ -1,6 +1,10 @@
 'use strict';
 
+const Cookie = require('dw/web/Cookie');
+const LocalServiceRegistry = require('dw/svc/LocalServiceRegistry');
 const Site = require('dw/system/Site');
+const StringUtils = require('dw/util/StringUtils');
+
 const currentSite = Site.getCurrent();
 
 /**
@@ -278,36 +282,324 @@ const sendPasswordlessLoginEmail = (email, passwordlessToken, passwordlessCustom
 };
 
 /**
+ * save cookies to HTTP response
+ * @param {string[]} cookieStrings - array of set-Cookie header strings
+ * @returns {Object} plain javascript object with cookie names and values
+ */
+const convertCookieStringsToObject = (cookieStrings) => {
+    var cookieObject = {};
+    cookieStrings.toArray().forEach(function (cookieString) {
+        var cookieParts = cookieString.split(';');
+        var nameValue = cookieParts.shift().split('=');
+        var name = nameValue.shift();
+        var value = nameValue.join('=');
+        value = decodeURIComponent(value);
+        var newCookie = { value: value };
+        cookieParts.forEach(function (part) {
+            var sides = part.split('=');
+            var key = sides.shift().trim().toLowerCase();
+            value = sides.join('=');
+            if (key === 'path') {
+                newCookie.path = value;
+            } else if (key === 'max-age') {
+                newCookie.maxAge = parseInt(value, 10);
+            }
+        });
+        cookieObject[name] = newCookie;
+    });
+    return cookieObject;
+};
+
+/**
+ * Creates the cookie
+ * @param {string}name - cookie to be created
+ * @param {string}value - refresh_token to be set as value
+ * @param {number}age - age of the cookie
+ * @returns {dw.web.Cookie} - new persistent cookie
+ */
+const createCookie = (name, value, age) => {
+    var newCookie = new Cookie(name, value);
+    newCookie.setHttpOnly(false);
+    newCookie.setSecure(true);
+    if (age) {
+        newCookie.setMaxAge(age);
+    }
+    newCookie.setPath('/');
+    return newCookie;
+};
+
+/**
+ * Retrieves cookie
+ * @param {string}name - cookie to retrieve
+ * @returns {dw.web.Cookie} retrieved refresh_token cookie
+ */
+const getCookie = (name) => {
+    var refreshTokenCookie;
+    var cookies = request.getHttpCookies();
+    var cookieCount = cookies.getCookieCount();
+    for (var i = 0; i < cookieCount; i++) {
+        if (name === cookies[i].getName()) {
+            refreshTokenCookie = cookies[i];
+            break;
+        }
+    }
+    return refreshTokenCookie;
+};
+
+/**
+ * Removes cookie
+ * @param {string} name - cookie to be removed
+ * @param {dw.system.Response} resp - response object
+ */
+const removeCookie = (name, resp) => {
+    var cookies = request.getHttpCookies();
+    var cookieCount = cookies.getCookieCount();
+    for (var i = 0; i < cookieCount; i++) {
+        if (name === cookies[i].getName()) {
+            var cookie = cookies[i];
+            cookie.value = '';
+            cookie.setMaxAge(0);
+            cookie.setPath('/');
+            resp.addHttpCookie(cookie);
+            break;
+        }
+    }
+};
+
+/**
+ *
+ * @param {Object[]} cookiesToSet - cookies to be added to response object.
+ * @property {string} cookieToSet.value - value of cookie.
+ * @property {number} cookieToSet.maxAge - time to live for cookie.
+ * @param {Object} response - response object to set the cookies to. {dw.system.Response} if SLAS was triggered from onSession.
+ * {res.base} if SLAS was triggered from Login Page.
+ */
+const setCookiesToResponse = (cookiesToSet, response) => {
+    const config = require('*/cartridge/scripts/config/scapiConfig');
+    Object.keys(cookiesToSet).forEach(function (key) {
+        var value = cookiesToSet[key].value + '';
+        var maxAge = cookiesToSet[key].maxAge || null;
+        if (!maxAge) {
+            switch (key) {
+                case config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED:
+                case config.REFRESH_TOKEN_COOKIE_NAME_GUEST:
+                    maxAge = config.REFRESH_TOKEN_COOKIE_AGE
+                    break;
+                case config.USID_COOKIE_NAME:
+                    maxAge = config.USID_COOKIE_AGE
+                    break;
+                case config.ACCESS_TOKEN_COOKIE_NAME:
+                    maxAge = config.ACCESS_TOKEN_COOKIE_AGE
+                    break;
+                default:
+                    maxAge = null;
+                    break;
+            }
+        }
+        response.addHttpCookie(createCookie(key, value, maxAge));
+    });
+};
+
+/**
+ * create cookie string
+ * @param {Object} cookieObject - the cookie object to convert
+ * @returns {string} cookie string
+ */
+const getCookieString = (cookieObject) => {
+    var cookieString = '';
+    if (cookieObject && Object.keys(cookieObject).length) {
+        Object.keys(cookieObject).forEach((cookieName) => {
+            if (cookieName && cookieObject[cookieName]) {
+                cookieString += '; ' + cookieName + '=' + cookieObject[cookieName].value;
+            }
+        });
+    }
+    return cookieString;
+};
+
+/**
  * get usid from guest refresh token if cookie is present
  * @returns {Object} javascript results object
  */
 const getUsidFromRefreshCookie = () => {
-    const config = require('*/cartridge/scripts/config/SLASConfig');
-    const slasAuthHelper = require('*/cartridge/scripts/helpers/slasAuthHelper');
-
+    const config = require('*/cartridge/scripts/config/scapiConfig');
     const result = { usid: null };
-    var usidCookie = slasAuthHelper.getCookie(config.USID_COOKIE_NAME);
-    var guestRefreshTokenCookie = slasAuthHelper.getCookie(config.REFRESH_TOKEN_COOKIE_NAME_GUEST);
+    var usidCookie = getCookie(config.USID_COOKIE_NAME);
 
     if (usidCookie && usidCookie.value) {
         result.usid = usidCookie.value;
-    } else if (guestRefreshTokenCookie && guestRefreshTokenCookie.value) {
-        var refreshTokenLogin = slasAuthHelper.getSLASAccessTokenForRefreshLogin(guestRefreshTokenCookie.value);
-        result.usid = refreshTokenLogin.usid;
     }
 
     return result;
 };
 
+/**
+ * get base64 service credentials for specified service ID
+ * @param {string} serviceId - service ID
+ * @returns {string} base64 encoded service credentials
+ */
+const getEncodedServiceCredentials = (serviceId) => {
+    var service = LocalServiceRegistry.createService(serviceId, {});
+    if (
+        service &&
+        service.configuration &&
+        service.configuration.credential &&
+        service.configuration.credential.user &&
+        service.configuration.credential.password
+    ) {
+        return StringUtils.encodeBase64(
+            service.configuration.credential.user +
+            ':' +
+            service.configuration.credential.password
+        );
+    }
+
+    return '';
+};
+
+/**
+ * collects session custom and privacy variables
+ * so that they can be restored after session bridge and redirect establishes new session cookie
+ * @returns {Object} plain javascript object
+ */
+const getSessionVars = () => {
+    var sessionObj = { custom: {}, privacy: {} };
+    if (!session) return sessionObj;
+
+    var customAttributes = session.getCustom();
+    var privacyAttributes = session.getPrivacy();
+    Object.keys(customAttributes).forEach(function (key) {
+        sessionObj.custom[key] = customAttributes[key];
+    });
+    Object.keys(privacyAttributes).forEach(function (key) {
+        sessionObj.privacy[key] = privacyAttributes[key];
+    });
+    return sessionObj;
+};
+
+/**
+ * Parse request body
+ @param {Object|dw.system.Request} req - request object
+ * @returns {Object} parsed JSON body
+ */
+const parseRequestBody = (req) => {
+    var Logger = require('dw/system/Logger');
+    var log = Logger.getLogger('plugin_passwordlesslogin', 'plugin_passwordlesslogin.sessionVars');
+    var parsedBody = {};
+    if (!req) return parsedBody;
+    var requestBody = null;
+
+    // updated to support req as an instance of dw.system.Request or as the SFRA req wrapper object
+    if (req instanceof dw.system.Request && req.httpParameterMap) {
+        requestBody = req.httpParameterMap.requestBodyAsString;
+    } else if (req.body) {
+        requestBody = req.body;
+    }
+    if (!requestBody) return parsedBody;
+    try {
+        parsedBody = JSON.parse(requestBody);
+    } catch (ex) {
+        log.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+    }
+    return parsedBody;
+};
+
+/**
+ * restore session variables from custom cache
+ * @param {Object} sessionVars - session variables to restore
+ */
+const restoreSessionVars = (sessionVars) => {
+    if (!sessionVars || !Object.keys(sessionVars).length) return;
+
+    // restore custom variables
+    if (sessionVars.custom) {
+        Object.keys(sessionVars.custom).forEach(function (key) {
+            session.custom[key] = sessionVars.custom[key];
+        });
+    }
+
+    // restore privacy variables
+    if (sessionVars.privacy) {
+        Object.keys(sessionVars.privacy).forEach(function (key) {
+            session.privacy[key] = sessionVars.privacy[key];
+        });
+    }
+};
+
+/**
+ * call internal controller to set session variables and collect all required cookies to apply to the response
+ * @param {Object} authResult - auth result from passwordless token call
+ * @returns {Object} - cookies to be set from session bridge call.
+ */
+const setSessionVarsAndCookies = (authResult) => {
+    const config = require('*/cartridge/scripts/config/scapiConfig');
+    const scapiModel = require('*/cartridge/models/scapiModel');
+    var cookiesToSet = {};
+    cookiesToSet[config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED] = {
+        value: authResult.refreshToken,
+        maxAge: authResult.refreshTokenExpiresIn
+    };
+
+    cookiesToSet[config.ACCESS_TOKEN_COOKIE_NAME] = {
+        value: authResult.accessToken,
+        maxAge: config.ACCESS_TOKEN_COOKIE_AGE
+    };
+
+    // call internal controller and save session variables to new session
+    var authorizationHeader = getEncodedServiceCredentials(
+        config.SERVICE_IDS.INTERNAL_CONTROLLER
+    );
+
+    if (!authorizationHeader) {
+        throw new Error(
+            'Service credentials were not set for "plugin_pwdless.internal-controller.cred", session attributes will not be restored!'
+        );
+    }
+
+    var parameters = {
+        authorizationHeader,
+        cookieString: getCookieString(cookiesToSet),
+        sessionVars: getSessionVars()
+    };
+
+    // call the controller service
+    var svcResponse = scapiModel.saveSessionVars(parameters);
+    if (svcResponse.status === 200) {
+        return convertCookieStringsToObject(svcResponse.headers.get('set-cookie'));
+    }
+
+    if (svcResponse.status === 302) {
+        cookiesToSet = convertCookieStringsToObject(svcResponse.headers.get('set-cookie'));
+        parameters.cookieString = getCookieString(cookiesToSet);
+        svcResponse = scapiModel.saveSessionVars(parameters);
+        if (svcResponse.ok) {
+            // we want to return the original cookies from the 302 redirect
+            return cookiesToSet;
+        }
+    }
+
+    return cookiesToSet;
+};
+
 module.exports = {
-    getSitePreference,
-    getCurrentLocale,
+    convertCookieStringsToObject,
+    createCookie,
     getCallbackUrl,
-    handleAuth,
+    getCookie,
+    getCurrentLocale,
+    getEncodedServiceCredentials,
+    getSessionVars,
+    getSitePreference,
     getUsidFromRefreshCookie,
+    handleAuth,
     parsePasswordlessLoginCallback,
+    parseRequestBody,
+    removeCookie,
+    restoreSessionVars,
     searchProfiles,
     sendPasswordlessLoginEmail,
+    setCookiesToResponse,
+    setSessionVarsAndCookies,
     validateCallback,
     validateEmail
 };

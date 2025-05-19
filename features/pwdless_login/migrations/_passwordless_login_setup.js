@@ -184,7 +184,6 @@ const importServiceDefinitions = async ({ env, logger, helpers, vars }) => {
         PASSWORDLESS_SERVICES({
             slasPrivateClientId: vars.pwdlessClientID,
             slasPrivateClientSecret: vars.pwdlessClientSecret,
-            isSlasPluginEnabled: vars.isSlasPluginEnabled,
             shortCode: env.shortCode,
             orgId: vars.orgID,
             storefrontPassword: vars.storefrontPassword || ''
@@ -207,13 +206,8 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
     await updateSitePreferences({ env, logger }, [vars.siteId], PWDLESS_LOGIN.SITE_PREF_GROUP, {
         c_enablePasswordlessLogin: true,
         c_passwordlessLoginCallbackSecretKey: vars.pwdlessLoginCallbackSecretKey,
-        c_isSlasPluginEnabled: vars.isSlasPluginEnabled,
-        c_shortCode: env.shortCode,
         c_orgId: vars.orgID,
-        c_restoreSessionAttributes_SLAS: false,
-        c_saveRefreshToken_Always: true,
-        c_supportMultiSite: true,
-        c_use_dwsgst: true
+        c_shortCode: env.shortCode
     });
 
     // get current site cartridges
@@ -223,22 +217,6 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
     // update cartridge paths
     await removeSiteFromCartridgePath({ env, logger }, 'plugin_passwordlesslogin', [vars.siteId]);
     await removeSiteFromCartridgePath({ env, logger }, 'plugin_slas_lite', [vars.siteId]);
-    if (vars.isSlasPluginEnabled) {
-        // remove plugin_slas if it exists and re-add in correct order
-        await removeSiteFromCartridgePath({ env, logger }, 'plugin_slas', [vars.siteId]);
-    }
-
-    if (vars.isSlasPluginEnabled) {
-        let data = {
-            name: 'plugin_slas',
-            position: 'first'
-        };
-        if (cartridges.includes('plugin_cartridge_merge')) {
-            data.position = 'before';
-            data.target = 'plugin_cartridge_merge';
-        }
-        await addToSiteCartridgePath({ env, logger }, 'plugin_slas', vars.siteId, data);
-    }
 
     // add plugin_passwordlesslogin to the site cartridge path
     let data = {
@@ -246,23 +224,11 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
         position: 'first'
     };
 
-    if (vars.isSlasPluginEnabled) {
-        data.position = 'before';
-        data.target = 'plugin_slas';
-    } else if (cartridges.includes('plugin_cartridge_merge')) {
+    if (cartridges.includes('plugin_cartridge_merge')) {
         data.position = 'before';
         data.target = 'plugin_cartridge_merge';
     }
     await addToSiteCartridgePath({ env, logger }, 'plugin_passwordlesslogin', vars.siteId, data);
-
-    // add plugin_slas_lite to the site cartridge path
-    if (!vars.isSlasPluginEnabled) {
-        await addToSiteCartridgePath({ env, logger }, 'plugin_slas_lite', vars.siteId, {
-            name: 'plugin_slas_lite',
-            position: 'before',
-            target: 'plugin_passwordlesslogin'
-        });
-    }
 };
 
 /**
@@ -312,26 +278,16 @@ const SHOP_API = (clientId) => ({
     ]
 });
 
-const getSlasAuthService = ({ slasPrivateClientId, slasPrivateClientSecret, isSlasPluginEnabled }) => {
-    if (!isSlasPluginEnabled && slasPrivateClientId && slasPrivateClientSecret) {
-        return `<service-credential service-credential-id="plugin_slas.scapi.auth.cred">
-            <user-id>${slasPrivateClientId}</user-id>
-            <password><![CDATA[${slasPrivateClientSecret}]]></password>
-        </service-credential>`;
-    }
-    return '';
-};
 
 const PASSWORDLESS_SERVICES = (config) => `<?xml version="1.0" encoding="UTF-8"?>
     <services xmlns="http://www.demandware.com/xml/impex/services/2014-09-26">
-        ${getSlasAuthService(config)}
         <service-credential service-credential-id="plugin_pwdless.scapi.auth.cred">
-            <url>https://${config.shortCode}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${config.orgId}/oauth2/passwordless</url>
+            <url/>
             <user-id>${config.slasPrivateClientId}</user-id>
             <password><![CDATA[${config.slasPrivateClientSecret}]]></password>
         </service-credential>
 
-        <service-credential service-credential-id="plugin_slas.internal-controller.cred">
+        <service-credential service-credential-id="plugin_pwdless.internal-controller.cred">
             <url/>
             <user-id>storefront</user-id>
             <password><![CDATA[${config.storefrontPassword}]]></password>

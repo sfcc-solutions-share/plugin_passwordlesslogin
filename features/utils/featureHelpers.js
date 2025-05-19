@@ -37,7 +37,6 @@ const addToSiteCartridgePath = async ({ env, logger }, cartridgeName, siteId, da
  */
 const removeSiteFromCartridgePath = async ({ env, logger }, cartridgeName, siteIds = []) => {
     try {
-        logger.info(`Removing ${cartridgeName} from site cartridge paths`);
         for (let siteId of siteIds) {
             let siteInfo = await env.ocapi.get(`sites/${siteId}`);
             let cartridges = siteInfo.data.cartridges.split(':');
