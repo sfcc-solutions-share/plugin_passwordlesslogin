@@ -38,7 +38,7 @@ const getCurrentLocale = () => {
     return locale;
 };
 
-const getCallbackUrl = (secretKey) => {
+const getCallbackUrl = () => {
     const Logger = require('dw/system/Logger');
     const URLAction = require('dw/web/URLAction');
     const URLParameter = require('dw/web/URLParameter');
@@ -47,11 +47,7 @@ const getCallbackUrl = (secretKey) => {
     const locale = getCurrentLocale();
     const siteId = currentSite.getID();
 
-    if (!secretKey) {
-        secretKey = getSitePreference('passwordlessLoginCallbackSecretKey'); // eslint-disable-line no-param-reassign
-    }
     const action = 'PasswordlessLogin-Callback';
-    const parameter = new URLParameter('key', secretKey);
 
     // optional, used to set the hostname if http-host and https-host do not exist in the alias configuration
     const hostName = getSitePreference('hostname');
@@ -59,14 +55,14 @@ const getCallbackUrl = (secretKey) => {
     try {
         if (siteId && locale) {
             if (hostName) {
-                return URLUtils.https(new URLAction(action, siteId, locale, hostName), parameter).toString();
+                return URLUtils.https(new URLAction(action, siteId, locale, hostName)).toString();
             }
-            return URLUtils.https(new URLAction(action, siteId, locale), parameter).toString();
+            return URLUtils.https(new URLAction(action, siteId, locale)).toString();
         }
     } catch (ex) {
         Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
     }
-    return URLUtils.https(action, 'key', secretKey).toString();
+    return URLUtils.https(action).toString();
 }
 
 /**
@@ -96,13 +92,101 @@ const parsePasswordlessLoginCallback = (req) => {
     return parsedBody;
 };
 
+
+/**
+ * Validates the SLAS token via the JWKS
+ * @return {boolean} true if the token is valid, false otherwise
+ */
+const validateSLASToken = (jwt) => {
+    const CacheMgr = require('dw/system/CacheMgr');
+    const CertificateUtils = require('dw/crypto/CertificateUtils');
+    const Encoding = require('dw/crypto/Encoding');
+    const JWS = require('dw/crypto/JWS');
+    const JWSHeader = require('dw/crypto/JWSHeader');
+    const Logger = require('dw/system/Logger');
+    const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
+    const scapiModel = require('*/cartridge/models/scapiModel');
+
+    try {
+        const jwtParts = jwt.split('.');
+        if (jwtParts.length !== 3) {
+            Logger.error('Invalid JWT format - must have 3 parts');
+            return { valid: false, error: 'Invalid JWT format' };
+        }
+
+        const [encodedHeader, encodedPayload, encodedSignature] = jwtParts;
+
+        const jwsHeader = JWSHeader.parseEncoded(encodedHeader);
+        const kid = jwsHeader.toMap().get('kid');
+
+        if (!kid) {
+            Logger.error('JWT header missing kid');
+            return { valid: false, error: 'JWT header missing kid' };
+        }
+
+        // Get JWKS from cache or fetch from slas
+        const jwksCache = CacheMgr.getCache(scapiConfig.JWKS_CACHE_NAME);
+        const _jwks = jwksCache.get(scapiConfig.JWKS_CACHE_KEY, () => {
+            const jwksResponse = scapiModel.getJWKS();
+            if (jwksResponse.success) {
+                return jwksResponse.jwks;
+            }
+            throw new Error('Failed to retrieve JWKS keys from SLAS service; cannot validate');
+        });
+        const jwks = JSON.parse(_jwks);
+
+        // Find the matching key by kid; SLAS rotates keys and provides a key set
+        const jwk = jwks.keys.find(key => key.kid === kid);
+        if (!jwk) {
+            Logger.error('No matching key found in JWKS for kid: ' + kid);
+            return { valid: false, error: 'No matching key found' };
+        }
+
+        // Parse the public key from JWK (needs string form)
+        const publicKey = CertificateUtils.parsePublicKeyFromJWK(JSON.stringify(jwk));
+
+        const jws = JWS.parse(jwt)
+
+        const isValid = jws.verify(publicKey);
+
+        if (isValid) {
+            const base64urlDecode = (str) => {
+                let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
+                while (base64.length % 4) {
+                    base64 += '=';
+                }
+                return Encoding.fromBase64(base64);
+            };
+
+            const payloadJson = base64urlDecode(encodedPayload);
+            const payload = JSON.parse(payloadJson);
+
+            // Check expiration
+            const currentTime = Math.floor(Date.now() / 1000);
+            if (payload.exp && payload.exp < currentTime) {
+                Logger.error('JWT has expired');
+                return false;
+            }
+
+            return true
+        } else {
+            Logger.error('JWT signature verification failed');
+            return false
+        }
+
+    } catch (error) {
+        Logger.error('Error validating JWT: ' + error.toString());
+        return false
+    }
+}
+
 /**
  * Validates the callback from the passwordless login
  * @param {Object} parsedBody - the parsed request object
- * @param {string} secretKey - a secret key that must be present in the querystring of the request
+ * @param {string} slasCallbackToken - the JWT received from the SLAS service
  * @returns {Object} results object
  */
-const validateCallback = (parsedBody, secretKey) => {
+const validateCallback = (parsedBody, slasCallbackToken) => {
     const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
     const CustomerMgr = require('dw/customer/CustomerMgr');
 
@@ -112,13 +196,12 @@ const validateCallback = (parsedBody, secretKey) => {
     const customerId = parsedBody.customer_id || null;
     const pwdlessCustomer = login ? CustomerMgr.getCustomerByLogin(login) : null;
 
-    // check that secret key is valid
-    const isSecretKeyValid = secretKey && decodeURIComponent(secretKey) === scapiConfig.CALLBACK_SECRET_KEY;
+    const isSlasCallbackTokenValid = validateSLASToken(slasCallbackToken);
 
     // check that the token contains only digits
     const isTokenValid = token && /^\d+$/.test(token);
 
-    const success = !!(isSecretKeyValid && isTokenValid && email && customerId
+    const success = !!(isSlasCallbackTokenValid && isTokenValid && email && customerId
         && pwdlessCustomer
         && pwdlessCustomer.profile
         && String(pwdlessCustomer.profile.email).toLowerCase() === String(email).toLowerCase()
@@ -601,5 +684,6 @@ module.exports = {
     setCookiesToResponse,
     setSessionVarsAndCookies,
     validateCallback,
-    validateEmail
+    validateEmail,
+    validateSLASToken
 };

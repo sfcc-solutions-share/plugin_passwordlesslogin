@@ -121,8 +121,8 @@ server.post('Callback',
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
 
         var parsedBody = helpers.parsePasswordlessLoginCallback(req);
-        var secretKey = req.querystring.key || null;
-        var { success, token, email, pwdlessCustomer } = helpers.validateCallback(parsedBody, secretKey);
+        const slasCallbackToken = req.httpHeaders.get('x-slas-callback-token')
+        var { success, token, email, pwdlessCustomer } = helpers.validateCallback(parsedBody, slasCallbackToken);
 
         if (success) {
             helpers.sendPasswordlessLoginEmail(email, token, pwdlessCustomer);
