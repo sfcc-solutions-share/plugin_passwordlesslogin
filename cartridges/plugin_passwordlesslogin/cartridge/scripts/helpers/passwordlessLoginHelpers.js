@@ -111,7 +111,7 @@ const validateSLASToken = (jwt) => {
         const jwtParts = jwt.split('.');
         if (jwtParts.length !== 3) {
             Logger.error('Invalid JWT format - must have 3 parts');
-            return { valid: false, error: 'Invalid JWT format' };
+            return false
         }
 
         const encodedHeader = jwtParts[0];
@@ -140,7 +140,7 @@ const validateSLASToken = (jwt) => {
         const jwk = jwks.keys.find(key => key.kid === kid);
         if (!jwk) {
             Logger.error('No matching key found in JWKS for kid: ' + kid);
-            return { valid: false, error: 'No matching key found' };
+            return false
         }
 
         // Parse the public key from JWK (needs string form)
