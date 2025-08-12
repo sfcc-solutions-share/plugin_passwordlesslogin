@@ -122,7 +122,7 @@ const validateSLASToken = (jwt) => {
 
         if (!kid) {
             Logger.error('JWT header missing kid');
-            return { valid: false, error: 'JWT header missing kid' };
+            return false
         }
 
         // Get JWKS from cache or fetch from slas
