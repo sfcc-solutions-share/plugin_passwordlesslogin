@@ -6,7 +6,7 @@
  */
 
 /* Script Modules */
-const HashMap = require('dw/util/HashMap')
+const HashMap = require('dw/util/HashMap');
 const Logger = require('dw/system/Logger').getLogger('SCAPI_API');
 const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
 const ScapiServiceFactory = require('*/cartridge/scripts/util/scapiServiceFactory');
@@ -23,7 +23,38 @@ const getNormalizedHeaders = function (headers) {
     return normalizedHeaders;
 };
 
-const ScapiModel = ({
+const ScapiModel = {
+    /**
+     * Gets the JWKS keys from the SLAS service
+     * No auth necessary for this service
+     * @returns {Object} service response object
+     */
+    getJWKS: function () {
+        var result = {
+            success: false,
+            jwks: null
+        };
+
+        try {
+            var requestContainer =
+                ScapiServiceFactory.buildJWKSRequest();
+            const scapiService = ScapiServiceMgr.getScapiService(
+                scapiConfig.SERVICE_IDS.PWDLESS_LOGIN
+            );
+            var serviceResult = scapiService.call(requestContainer);
+            if (serviceResult.isOk()) {
+                result.success = true;
+                // raw http client response
+                result.jwks = serviceResult.object.text
+            }
+        } catch (e) {
+            Logger.error(
+                e.toString() + ' in ' + e.fileName + ':' + e.lineNumber
+            );
+        }
+        return result;
+
+    },
     /**
      * Return SCAPI response for passwordless login auth customer
      * @param {string} loginId - Customer's login ID
@@ -53,14 +84,21 @@ const ScapiModel = ({
                 pwdlessRequestParams.usid = usid;
             }
 
-            var requestContainer = ScapiServiceFactory.buildPwdlessAuthCustomerRequestContainer(pwdlessRequestParams);
-            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.PWDLESS_LOGIN);
+            var requestContainer =
+                ScapiServiceFactory.buildPwdlessAuthCustomerRequestContainer(
+                    pwdlessRequestParams
+                );
+            const scapiService = ScapiServiceMgr.getScapiService(
+                scapiConfig.SERVICE_IDS.PWDLESS_LOGIN
+            );
             var serviceResult = scapiService.call(requestContainer);
             if (serviceResult.isOk()) {
                 result.success = true;
             }
         } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+            Logger.error(
+                e.toString() + ' in ' + e.fileName + ':' + e.lineNumber
+            );
         }
         return result;
     },
@@ -82,22 +120,35 @@ const ScapiModel = ({
 
         try {
             if (!token) return result;
-            var requestContainer = ScapiServiceFactory.buildPwdlessAccessTokenRequestContainer({
-                token: token,
-                usid: usid
-            });
-            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.PWDLESS_LOGIN);
+            var requestContainer =
+                ScapiServiceFactory.buildPwdlessAccessTokenRequestContainer({
+                    token: token,
+                    usid: usid
+                });
+            const scapiService = ScapiServiceMgr.getScapiService(
+                scapiConfig.SERVICE_IDS.PWDLESS_LOGIN
+            );
             var serviceResult = scapiService.call(requestContainer);
-            var serviceObject = serviceResult ? serviceResult.getObject() : null;
-            if (serviceResult.isOk() && serviceObject && serviceObject.responseObject) {
+            var serviceObject = serviceResult
+                ? serviceResult.getObject()
+                : null;
+            if (
+                serviceResult.isOk() &&
+                serviceObject &&
+                serviceObject.responseObject
+            ) {
                 result.success = true;
                 result.responseObject = serviceObject.responseObject;
                 result.accessToken = serviceObject.responseObject.access_token;
-                result.refreshToken = serviceObject.responseObject.refresh_token;
-                result.refreshTokenExpiresIn = serviceObject.responseObject.refresh_token_expires_in;
+                result.refreshToken =
+                    serviceObject.responseObject.refresh_token;
+                result.refreshTokenExpiresIn =
+                    serviceObject.responseObject.refresh_token_expires_in;
             }
         } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+            Logger.error(
+                e.toString() + ' in ' + e.fileName + ':' + e.lineNumber
+            );
         }
         return result;
     },
@@ -114,16 +165,21 @@ const ScapiModel = ({
 
         try {
             if (!token) return result;
-            var requestContainer = ScapiServiceFactory.buildMergeBasketRequestContainer({
-                token: token
-            });
-            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.SCAPI);
+            var requestContainer =
+                ScapiServiceFactory.buildMergeBasketRequestContainer({
+                    token: token
+                });
+            const scapiService = ScapiServiceMgr.getScapiService(
+                scapiConfig.SERVICE_IDS.SCAPI
+            );
             var serviceResult = scapiService.call(requestContainer);
             if (serviceResult.isOk()) {
                 result.success = true;
             }
         } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+            Logger.error(
+                e.toString() + ' in ' + e.fileName + ':' + e.lineNumber
+            );
         }
         return result;
     },
@@ -135,24 +191,40 @@ const ScapiModel = ({
      */
     saveSessionVars: function (parameters) {
         try {
-            var requestContainer = ScapiServiceFactory.buildSaveSessionVarsRequestContainer(parameters);
-            const scapiService = ScapiServiceMgr.getScapiService(scapiConfig.SERVICE_IDS.INTERNAL_CONTROLLER);
+            var requestContainer =
+                ScapiServiceFactory.buildSaveSessionVarsRequestContainer(
+                    parameters
+                );
+            const scapiService = ScapiServiceMgr.getScapiService(
+                scapiConfig.SERVICE_IDS.INTERNAL_CONTROLLER
+            );
             var serviceResult = scapiService.call(requestContainer);
-            var serviceObject = serviceResult ? serviceResult.getObject() : null;
+            var serviceObject = serviceResult
+                ? serviceResult.getObject()
+                : null;
             var result = {
-                body: serviceResult.isOk() && serviceObject && serviceObject.responseObject ? serviceObject.responseObject : scapiService.client.text,
-                headers: getNormalizedHeaders(scapiService.client.responseHeaders),
+                body:
+                    serviceResult.isOk() &&
+                    serviceObject &&
+                    serviceObject.responseObject
+                        ? serviceObject.responseObject
+                        : scapiService.client.text,
+                headers: getNormalizedHeaders(
+                    scapiService.client.responseHeaders
+                ),
                 ok: serviceResult.isOk(),
                 status: scapiService.client.statusCode,
                 statusText: scapiService.client.statusMessage,
                 errorText: scapiService.client.errorText
-            }
+            };
             return result;
         } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+            Logger.error(
+                e.toString() + ' in ' + e.fileName + ':' + e.lineNumber
+            );
         }
         return null;
     }
-});
+};
 
 module.exports = ScapiModel;

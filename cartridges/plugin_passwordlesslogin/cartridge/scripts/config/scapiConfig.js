@@ -5,7 +5,6 @@ const currentSite = Site.getCurrent();
 
 const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
 
-const CALLBACK_SECRET_KEY = helpers.getSitePreference('passwordlessLoginCallbackSecretKey');
 const ORG_ID = helpers.getSitePreference('orgId');
 const SHORT_CODE = helpers.getSitePreference('shortCode');
 
@@ -15,6 +14,8 @@ module.exports = {
         INTERNAL_CONTROLLER: 'plugin_pwdless.internal-controller',
         PWDLESS_LOGIN: 'plugin_pwdless.scapi.auth'
     },
+    JWKS_CACHE_NAME: 'slasJWKS',
+    JWKS_CACHE_KEY: `jwks-${ORG_ID}`,
     ORG_ID: ORG_ID,
     SHORT_CODE: SHORT_CODE,
     SCAPI_CHANNEL_ID: currentSite.ID,
@@ -22,8 +23,8 @@ module.exports = {
     PWDLESS_LOGIN_GRANT_TYPE: 'client_credentials',
     PWDLESS_LOGIN_HINT: 'pwdless_login',
     PWDLESS_LOGIN_MODE: 'callback',
-    CALLBACK_SECRET_KEY: CALLBACK_SECRET_KEY,
-    PWDLESS_LOGIN_CALLBACK_URI: helpers.getCallbackUrl(CALLBACK_SECRET_KEY),
+    PWDLESS_LOGIN_CALLBACK_URI: helpers.getCallbackUrl(),
+    SLAS_JWKS_ENDPOINT: `https://${SHORT_CODE}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${ORG_ID}/oauth2/jwks`,
     SCAPI_PWDLESS_ENDPOINT: `https://${SHORT_CODE}.api.commercecloud.salesforce.com/shopper/auth/v1/organizations/${ORG_ID}/oauth2/passwordless`,
     SCAPI_BASKET_MERGE_ENDPOINT: `https://${SHORT_CODE}.api.commercecloud.salesforce.com/checkout/shopper-baskets/v1/organizations/${ORG_ID}/baskets/actions/merge`,
     REFRESH_TOKEN_COOKIE_NAME_REGISTERED: 'cc-nx_' + currentSite.ID,

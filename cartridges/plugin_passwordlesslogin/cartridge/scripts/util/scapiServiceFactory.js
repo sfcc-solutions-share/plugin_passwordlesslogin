@@ -42,6 +42,19 @@ const ScapiServiceFactory = {
      * Build requestContainer helpers
      * ************************************************* */
     /**
+     * builds jwks get request
+     * @param {Object} requestParams request parameter object
+     * @returns {Object} the request container
+     */
+    buildJWKSRequest: function () {
+        const requestContainer = {
+            requestMethod: 'GET',
+            serviceUrl: config.SLAS_JWKS_ENDPOINT,
+        };
+
+        return requestContainer;
+    },
+    /**
      * builds request container for passwordless login auth customer
      * @param {Object} requestParams request parameter object
      * @returns {Object} the request container
