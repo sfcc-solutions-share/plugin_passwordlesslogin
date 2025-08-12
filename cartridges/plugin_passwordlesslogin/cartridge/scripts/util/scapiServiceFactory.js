@@ -46,7 +46,7 @@ const ScapiServiceFactory = {
      * @param {Object} requestParams request parameter object
      * @returns {Object} the request container
      */
-    buildJWKSRequest: function (requestParams) {
+    buildJWKSRequest: function () {
         const requestContainer = {
             requestMethod: 'GET',
             serviceUrl: config.SLAS_JWKS_ENDPOINT,

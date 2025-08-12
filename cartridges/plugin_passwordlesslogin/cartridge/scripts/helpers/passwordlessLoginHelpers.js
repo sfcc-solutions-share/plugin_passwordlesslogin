@@ -41,7 +41,6 @@ const getCurrentLocale = () => {
 const getCallbackUrl = () => {
     const Logger = require('dw/system/Logger');
     const URLAction = require('dw/web/URLAction');
-    const URLParameter = require('dw/web/URLParameter');
     const URLUtils = require('dw/web/URLUtils');
 
     const locale = getCurrentLocale();
@@ -95,6 +94,7 @@ const parsePasswordlessLoginCallback = (req) => {
 
 /**
  * Validates the SLAS token via the JWKS
+ * @param {string} jwt - the JWT token to validate
  * @return {boolean} true if the token is valid, false otherwise
  */
 const validateSLASToken = (jwt) => {
@@ -114,7 +114,8 @@ const validateSLASToken = (jwt) => {
             return { valid: false, error: 'Invalid JWT format' };
         }
 
-        const [encodedHeader, encodedPayload, encodedSignature] = jwtParts;
+        const encodedHeader = jwtParts[0];
+        const encodedPayload = jwtParts[1];
 
         const jwsHeader = JWSHeader.parseEncoded(encodedHeader);
         const kid = jwsHeader.toMap().get('kid');
@@ -126,14 +127,14 @@ const validateSLASToken = (jwt) => {
 
         // Get JWKS from cache or fetch from slas
         const jwksCache = CacheMgr.getCache(scapiConfig.JWKS_CACHE_NAME);
-        const _jwks = jwksCache.get(scapiConfig.JWKS_CACHE_KEY, () => {
+        const jwksStr = jwksCache.get(scapiConfig.JWKS_CACHE_KEY, () => {
             const jwksResponse = scapiModel.getJWKS();
             if (jwksResponse.success) {
                 return jwksResponse.jwks;
             }
             throw new Error('Failed to retrieve JWKS keys from SLAS service; cannot validate');
         });
-        const jwks = JSON.parse(_jwks);
+        const jwks = JSON.parse(jwksStr);
 
         // Find the matching key by kid; SLAS rotates keys and provides a key set
         const jwk = jwks.keys.find(key => key.kid === kid);
@@ -169,11 +170,9 @@ const validateSLASToken = (jwt) => {
             }
 
             return true
-        } else {
-            Logger.error('JWT signature verification failed');
-            return false
         }
-
+        Logger.error('JWT signature verification failed');
+        return false
     } catch (error) {
         Logger.error('Error validating JWT: ' + error.toString());
         return false
@@ -187,7 +186,6 @@ const validateSLASToken = (jwt) => {
  * @returns {Object} results object
  */
 const validateCallback = (parsedBody, slasCallbackToken) => {
-    const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
     const CustomerMgr = require('dw/customer/CustomerMgr');
 
     const email = parsedBody.email_id || null;
