@@ -203,9 +203,8 @@ server.use('Login',
             return next();
         }
 
-        var responseCookies = {};
+        // merge the guest basket
         try {
-            responseCookies = helpers.setSessionVarsAndCookies(authResult);
             if (BasketMgr.getCurrentBasket() && usid) {
                 scapiModel.mergeBasket(authResult.accessToken)
             }
@@ -213,13 +212,23 @@ server.use('Login',
             Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
         }
 
-        var cookiesToSet = responseCookies;
+        // get dwsid cookie from authResult
+        var cookiesToSet = helpers.convertCookieStringsToObject(authResult.headers.get('set-cookie'));
 
+        // set cookies to response
         helpers.setCookiesToResponse(cookiesToSet, res.base);
 
+        // remove guest refresh token cookie if it exists
         cookiesToRemove.forEach(function (cookie) {
             helpers.removeCookie(cookie, res.base);
         });
+
+        // call internal controller and save session variables to new session
+        try {
+            helpers.transferSessionVars(cookiesToSet);
+        } catch (e) {
+            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+        }
 
         var redirectUrl = require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(rurl, req.session.privacyCache, false).toString();
         if (source === 'ajax') {

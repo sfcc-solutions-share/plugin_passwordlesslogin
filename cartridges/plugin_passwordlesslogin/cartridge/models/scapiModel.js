@@ -115,7 +115,8 @@ const ScapiModel = {
             responseObject: null,
             accessToken: null,
             refreshToken: null,
-            refreshTokenExpiresIn: null
+            refreshTokenExpiresIn: null,
+            headers: null
         };
 
         try {
@@ -144,6 +145,9 @@ const ScapiModel = {
                     serviceObject.responseObject.refresh_token;
                 result.refreshTokenExpiresIn =
                     serviceObject.responseObject.refresh_token_expires_in;
+                result.headers = getNormalizedHeaders(
+                    scapiService.client.responseHeaders
+                );
             }
         } catch (e) {
             Logger.error(
