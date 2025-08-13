@@ -427,9 +427,8 @@ To update your configuration, follow these steps:
 
 1. Go to **Merchant Tools** > **Site Preferences** > **Custom Preferences** > **Passwordless Login**
 2. Set **Enable Passwordless Login** (`enablePasswordlessLogin`) to **Yes**.
-3. Set **Passwordless Login Callback Secret Key** (`passwordlessLoginCallbackSecretKey`). This key is appended to the call back URL as a querystring parameter. It is used to [verify the authenticity](https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin/blob/main/cartridges/plugin_passwordlesslogin/cartridge/scripts/helpers/passwordlessLoginHelpers.js#L39) of the callback request.
-4. Set **OrgId** (`orgId`) for your B2C Commerce instance. (Example: `f_ecom_zzte_053`)
-5. Set **SCAPI Short Code** (`shortCode)` for your B2C Commerce instance (Example: `kv7kzm78`)
+3. Set **OrgId** (`orgId`) for your B2C Commerce instance. (Example: `f_ecom_zzte_053`)
+4. Set **SCAPI Short Code** (`shortCode)` for your B2C Commerce instance (Example: `kv7kzm78`)
 
 ----
 
