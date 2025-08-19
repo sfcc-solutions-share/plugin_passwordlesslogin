@@ -63,14 +63,9 @@ With the Passwordless Login plug-in cartridge, you get the following benefits:
 ![Submit Single-Use Code](docs/images/submit-code.png)
 
 ## Hybrid Authentication Implementation
-This repository is designed to work with [Hybrid Authentication](https://developer.salesforce.com/docs/commerce/commerce-api/guide/hybrid-authentication.html) released with B2C Commerce version 25.3. However, at the time of this release (v3.0.0), Hybrid Authentication does **NOT** fully support Passwordless Login, as the passwordless login token endpoint (`oauth2/passwordless/token`) does not yet include the `dwsid` in the `Set-Cookie` response header.
+Version [v3.0.0](https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin/releases/tag/v3.0.0) and higher of this repository is designed to work with [Hybrid Authentication](https://developer.salesforce.com/docs/commerce/commerce-api/guide/hybrid-authentication.html) released with B2C Commerce version 25.3.
 
-Our workaround solution:
-1. We make a callout to an SFCC controller endpoint
-2. We pass the SCAPI access token and refresh token to this endpoint
-3. This results in a 304 redirect that contains the necessary `dwsid` in the `Set-Cookie` response header
-
-This approach will be used until the Hybrid Authentication implementation natively supports the `dwsid` cookie in the response header for the passwordless login token endpoint.
+If you are not using Hybrid Authentication, you will need to use either plugin_slas or plugin_slas_lite. The latest version supporting non-Hybrid Authentication is [v2.1.3](https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin/releases/tag/v2.1.3).
 
 ## API Requests Outline
 Below are the API requests needed for Passwordless Login.
@@ -427,9 +422,8 @@ To update your configuration, follow these steps:
 
 1. Go to **Merchant Tools** > **Site Preferences** > **Custom Preferences** > **Passwordless Login**
 2. Set **Enable Passwordless Login** (`enablePasswordlessLogin`) to **Yes**.
-3. Set **Passwordless Login Callback Secret Key** (`passwordlessLoginCallbackSecretKey`). This key is appended to the call back URL as a querystring parameter. It is used to [verify the authenticity](https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin/blob/main/cartridges/plugin_passwordlesslogin/cartridge/scripts/helpers/passwordlessLoginHelpers.js#L39) of the callback request.
-4. Set **OrgId** (`orgId`) for your B2C Commerce instance. (Example: `f_ecom_zzte_053`)
-5. Set **SCAPI Short Code** (`shortCode)` for your B2C Commerce instance (Example: `kv7kzm78`)
+3. Set **OrgId** (`orgId`) for your B2C Commerce instance. (Example: `f_ecom_zzte_053`)
+4. Set **SCAPI Short Code** (`shortCode)` for your B2C Commerce instance (Example: `kv7kzm78`)
 
 ----
 

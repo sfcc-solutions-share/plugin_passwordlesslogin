@@ -609,22 +609,11 @@ const restoreSessionVars = (sessionVars) => {
 
 /**
  * call internal controller to set session variables and collect all required cookies to apply to the response
- * @param {Object} authResult - auth result from passwordless token call
- * @returns {Object} - cookies to be set from session bridge call.
+ * @param {Object} cookiesToSet - cookies from auth result
  */
-const setSessionVarsAndCookies = (authResult) => {
+const transferSessionVars = (cookiesToSet) => {
     const config = require('*/cartridge/scripts/config/scapiConfig');
     const scapiModel = require('*/cartridge/models/scapiModel');
-    var cookiesToSet = {};
-    cookiesToSet[config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED] = {
-        value: authResult.refreshToken,
-        maxAge: authResult.refreshTokenExpiresIn
-    };
-
-    cookiesToSet[config.ACCESS_TOKEN_COOKIE_NAME] = {
-        value: authResult.accessToken,
-        maxAge: config.ACCESS_TOKEN_COOKIE_AGE
-    };
 
     // call internal controller and save session variables to new session
     var authorizationHeader = getEncodedServiceCredentials(
@@ -646,20 +635,13 @@ const setSessionVarsAndCookies = (authResult) => {
     // call the controller service
     var svcResponse = scapiModel.saveSessionVars(parameters);
     if (svcResponse.status === 200) {
-        return convertCookieStringsToObject(svcResponse.headers.get('set-cookie'));
+        return;
     }
 
     if (svcResponse.status === 302) {
-        cookiesToSet = convertCookieStringsToObject(svcResponse.headers.get('set-cookie'));
         parameters.cookieString = getCookieString(cookiesToSet);
-        svcResponse = scapiModel.saveSessionVars(parameters);
-        if (svcResponse.ok) {
-            // we want to return the original cookies from the 302 redirect
-            return cookiesToSet;
-        }
+        scapiModel.saveSessionVars(parameters);
     }
-
-    return cookiesToSet;
 };
 
 module.exports = {
@@ -680,7 +662,7 @@ module.exports = {
     searchProfiles,
     sendPasswordlessLoginEmail,
     setCookiesToResponse,
-    setSessionVarsAndCookies,
+    transferSessionVars,
     validateCallback,
     validateEmail,
     validateSLASToken
