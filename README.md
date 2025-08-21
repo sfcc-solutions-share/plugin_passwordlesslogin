@@ -10,26 +10,26 @@ This cartridge is maintained by the **Salesforce Community**. Salesforce Commerc
 <details open><summary>Click to open/close</summary>
 
 - [Overview](#overview)
-  - [Screenshots](#screenshots)
+    - [Screenshots](#screenshots)
 - [Hybrid Authentication Implementation](#hybrid-authentication-implementation)
 - [API Requests Outline](#api-requests-outline)
     - [Shell Script with Passwordless Login API Requests](#shell-script-with-passwordless-login-api-requests)
 - [Cartridge Installation](#cartridge-installation)
-  - [Get Started](#get-started)
-  - [Install and Upload the Cartridges](#install-and-upload-the-cartridges)
-  - [Automated or Manual Configuration](#automated-or-manual-configuration)
-  - [Automated Installation via b2c-tools](#automated-installation-via-b2c-tools)
-    - [Required Administration Tasks](#required-administration-tasks)
-    - [Automated Commands](#automated-commands)
-  - [Manual Installation](#manual-installation)
-    - [Create SLAS Private Client ID](#create-slas-private-client-id)
-    - [Configure Cartridges in Business Manager](#configure-cartridges-in-business-manager)
-    - [Import zipped metadata via Site Import & Export](#import-zipped-metadata-via-site-import--export)
-    - [Import singular metadata files via Import & Export](#import-singular-metadata-files-via-import--export)
-      - [Import Services](#import-services)
-      - [Import Passwordless Login Metadata](#import-passwordless-login-metadata)
-    - [Update Service Credentials](#update-service-credentials)
-    - [Update Passwordless Login Custom Preferences](#update-passwordless-login-custom-preferences)
+    - [Get Started](#get-started)
+    - [Install and Upload the Cartridges](#install-and-upload-the-cartridges)
+    - [Automated or Manual Configuration](#automated-or-manual-configuration)
+    - [Automated Installation via b2c-tools](#automated-installation-via-b2c-tools)
+        - [Required Administration Tasks](#required-administration-tasks)
+        - [Automated Commands](#automated-commands)
+    - [Manual Installation](#manual-installation)
+        - [Create SLAS Private Client ID](#create-slas-private-client-id)
+        - [Configure Cartridges in Business Manager](#configure-cartridges-in-business-manager)
+        - [Import zipped metadata via Site Import & Export](#import-zipped-metadata-via-site-import--export)
+        - [Import singular metadata files via Import & Export](#import-singular-metadata-files-via-import--export)
+            - [Import Services](#import-services)
+            - [Import Passwordless Login Metadata](#import-passwordless-login-metadata)
+        - [Update Service Credentials](#update-service-credentials)
+        - [Update Passwordless Login Custom Preferences](#update-passwordless-login-custom-preferences)
 - [Troubleshooting Checklist](#troubleshooting-checklist)
 </details>
 
@@ -42,11 +42,11 @@ Please review the [Passwordless Login documentation](https://developer.salesforc
 With the Passwordless Login plug-in cartridge, you get the following benefits:
 
 1. Allow shoppers to login without a password. An email is sent to your shopper with a single-use code to login.
-   - **Note**: This cartridge can also be customized to send an SMS message if SMS is preferred over email.
+    - **Note**: This cartridge can also be customized to send an SMS message if SMS is preferred over email.
 2. Passwordless Login works for registered customers, as well as customers that registered via an Identity Provider (IDP).
 3. Existing guest carts will be merged with the registered customer cart.
 4. Existing guest `session.custom` and `session.private` attributes will be restored.
-   - **Note**: Please ensure only necessary session attributes are restored for your specific implementation.
+    - **Note**: Please ensure only necessary session attributes are restored for your specific implementation.
 
 ### Screenshots
 
@@ -75,19 +75,19 @@ The SCAPI [mergeBasket](https://developer.salesforce.com/docs/commerce/commerce-
 When the guest JWT access token is decoded, it will contain a `gsid` and `usid` value. In order for `mergeBasket` call to restore the basket, the JWT access token returned from the `getPasswordLessAccessToken` must include those same `gsid` and `usid` values that were present in the guest JWT.
 
 1. Obtain guest access token (required for [mergeBasket](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-baskets?meta=mergeBasket) API call). This is now done automatically when Hybrid Authentication is enabled.
-   - > **Note**: The `usid` value returned in [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken) responses will be passed in the Passwordless Login API calls below. This is required for the [mergeBasket](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-baskets?meta=mergeBasket) API call to work successfully.
-   - For _**public**_ SLAS client IDs, this is done in two steps:
-     1. [authorizeCustomer](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=authorizeCustomer)
-     2. [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken), `grant_type` = `authorization_code_pkce`
-   - For _**private**_ SLAS client IDs, this is done in a single step using your `client ID` and `client secret` for HTTP Basic authentication:
-     1. [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken), `grant_type` = `client_credentials`
+    - > **Note**: The `usid` value returned in [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken) responses will be passed in the Passwordless Login API calls below. This is required for the [mergeBasket](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-baskets?meta=mergeBasket) API call to work successfully.
+    - For _**public**_ SLAS client IDs, this is done in two steps:
+        1. [authorizeCustomer](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=authorizeCustomer)
+        2. [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken), `grant_type` = `authorization_code_pkce`
+    - For _**private**_ SLAS client IDs, this is done in a single step using your `client ID` and `client secret` for HTTP Basic authentication:
+        1. [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken), `grant_type` = `client_credentials`
 2. [authorizePasswordlessCustomer](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=authorizePasswordlessCustomer)
     - The `usid` value returned from the guest [getAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken) response should be passed as the `usid` key.
 3. [getPasswordLessAccessToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getPasswordLessAccessToken)
 4. [mergeBasket](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-baskets?meta=mergeBasket): Merge data from the guest shopper's basket into the current shopper's active basket and delete the previous shopper's basket.
 5. [refreshToken](https://developer.salesforce.com/docs/commerce/commerce-api/references/shopper-login?meta=getAccessToken): To obtain a refresh token for longer duration times, you will want to call `oauth2/token` using the _same_ client ID you used in step 1 to obtain the guest access token. When refreshing the access token with a private client ID and client secret, the refresh token is **_not_** regenerated. However, when refreshing the access token with a public client ID, the refresh token is always regenerated. The old refresh token is voided with every refresh call, so the refresh token on the client needs to be replaced to always store the new refresh token.
-   - If using a _**public**_ SLAS client ID, you will pass `client_id` in the body of the request and remove the Authorization header.
-   - If using a _**private**_ SLAS client ID, the Authorization Header will use Basic authentication with a base64-encoded string composed of the private client ID and client secret, separated by a colon (`:`): `BASIC clientId:clientSecret`.
+    - If using a _**public**_ SLAS client ID, you will pass `client_id` in the body of the request and remove the Authorization header.
+    - If using a _**private**_ SLAS client ID, the Authorization Header will use Basic authentication with a base64-encoded string composed of the private client ID and client secret, separated by a colon (`:`): `BASIC clientId:clientSecret`.
 
 ### Shell Script with Passwordless Login API Requests
 [passwordless-login.sh](docs/scripts/passwordless-login.sh) is a shell script that demonstrates the API requests needed for Passwordless Login. This script uses `curl` to make the API requests. You can run this script in your terminal to see the API requests in action.
@@ -147,8 +147,8 @@ If you are using [b2c-tools](https://github.com/salesforceCommerceCloud/b2c-tool
 1. Create SLAS Private Client ID
 2. Update Open Commerce Shop API (OCAPI) Settings
 3. Import all metadata
-   - update and import service credentials
-   - update and import site preferences
+    - update and import service credentials
+    - update and import site preferences
 4. Update cartridge paths for selected site
 
 #### Required Administration Tasks
@@ -207,9 +207,9 @@ To get started using the b2c-tools installation script, you will need to ensure 
     }
     ```
 3. Setup Your .env File
-   - Rename the example file 'sample.env' to '.env' in the root of the repository.
-   - Open the .env file and edit the following information. Please update these values to reflect your sandbox environment's configuration properties.
-   - Refer to [Configuration Values documentation](https://developer.salesforce.com/docs/commerce/commerce-api/guide/commerce-api-configuration-values.html) for help setting the _short code_ and _organization ID_.
+    - Rename the example file 'sample.env' to '.env' in the root of the repository.
+    - Open the .env file and edit the following information. Please update these values to reflect your sandbox environment's configuration properties.
+    - Refer to [Configuration Values documentation](https://developer.salesforce.com/docs/commerce/commerce-api/guide/commerce-api-configuration-values.html) for help setting the _short code_ and _organization ID_.
    ```
     SFCC_CONFIG=../dw.json
     SFCC_SHORT_CODE=qw1ert23
@@ -220,12 +220,12 @@ To get started using the b2c-tools installation script, you will need to ensure 
     SFCC_SLAS_TENANT_EMAIL=admin@salesforce.com
     ```
 4. Ensure your Account Manager **Client ID** and **Client Secret** created/updated in Step 1 are available to b2c-tools in one of the following ways:
-   1. Environment Variables
-      - `SFCC_CLIENT_ID=db96c6bd-201a-43b2-9a38-3b96f5863ddb`
-      - `SFCC_CLIENT_SECRET=p@ssw0rd`
-   2. CLI Arguments (see `b2c-tools --help`)
-      - `b2c-tools --client-id db96c6bd-201a-43b2-9a38-3b96f5863ddb --client-secret p@ssw0rd`
-   3. A `dw.json` configuration file (path can be changed with the `--config` option):
+    1. Environment Variables
+        - `SFCC_CLIENT_ID=db96c6bd-201a-43b2-9a38-3b96f5863ddb`
+        - `SFCC_CLIENT_SECRET=p@ssw0rd`
+    2. CLI Arguments (see `b2c-tools --help`)
+        - `b2c-tools --client-id db96c6bd-201a-43b2-9a38-3b96f5863ddb --client-secret p@ssw0rd`
+    3. A `dw.json` configuration file (path can be changed with the `--config` option):
    ```json
     {
         "name": "abcd-001",
@@ -285,13 +285,13 @@ Before installing the Passwordless Login plug-in cartridge, you must complete th
 2. [Request an Access Token](https://developer.salesforce.com/docs/commerce/commerce-api/guide/authorization-for-shopper-apis.html#get-a-slas-admin-token)
 3. [Create a SLAS Tenant](https://developer.salesforce.com/docs/commerce/commerce-api/guide/authorization-for-shopper-apis.html#create-a-slas-tenant)
 4. [Set Up a Private Client with the required scopes](https://developer.salesforce.com/docs/commerce/commerce-api/guide/authorization-for-shopper-apis.html#example-request:-create-a-private-slas-client)
-   - required scopes:
-     - `c_passwordlessLogin_r`
-     - `sfcc.pwdless_login`,
-     - `sfcc.session_bridge`
-     - `sfcc.shopper-baskets-orders.rw`
-   - `redirectUri` array in your request must include a URL like this: `http://localhost:3000/callback`. The value of redirectUri must match the site preference for Redirect URI - SLAS Login, which is set later in Business Manager.
-   - `callbackUri` array in your request must include a URL like this: `https://$HOST/on/demandware.store/Sites-$SITE-Site/default/PasswordlessLogin-Callback`. The Callback URI field does not support wildcards. Always include the full URL for a callback, including the protocol and each applicable locale for your site.
+    - required scopes:
+        - `c_passwordlessLogin_r`
+        - `sfcc.pwdless_login`,
+        - `sfcc.session_bridge`
+        - `sfcc.shopper-baskets-orders.rw`
+    - `redirectUri` array in your request must include a URL like this: `http://localhost:3000/callback`. The value of redirectUri must match the site preference for Redirect URI - SLAS Login, which is set later in Business Manager.
+    - `callbackUri` array in your request must include a URL like this: `https://$HOST/on/demandware.store/Sites-$SITE-Site/default/PasswordlessLogin-Callback`. The Callback URI field does not support wildcards. Always include the full URL for a callback, including the protocol and each applicable locale for your site.
 
 ##### Example request for setting up a private client ID
 ```txt
@@ -337,7 +337,7 @@ This plugin requires the `app_storefront_base` cartridge.
 3. Select the site that you want to use Passwordless Login.
 4. Click the **Settings** tab.
 5. In the **Cartridges** field, add `plugin_passwordlesslogin` to the cartridge path. They must be added _before_ the path for `app_storefront_base`.
-   - Example path: `plugin_passwordlesslogin:plugin_cartridge_merge:app_storefront_base`
+    - Example path: `plugin_passwordlesslogin:plugin_cartridge_merge:app_storefront_base`
 
 #### Import zipped metadata via Site Import & Export
 To import all required metadata in a single zipped file, follow the steps below:
@@ -434,8 +434,7 @@ Below is a checklist to help troubleshoot potential issues.
 2. [ ] Ensure `callbackUri` have been configured on your private client ID. The Callback URI field does not support wildcards. Always include the full URL for a callback, including the protocol and each applicable locale for your site.
 3. [ ] Ensure your Private **Client ID** and **Client Secret** have been set in your [service credentials](#update-service-credentials).
 4. [ ] Temporarily remove storefront password protection on your site. This is required in order for the POST callback to work.
-   - **Administration** > **Sites** > **Manage Sites** > Click on Site Name (ex: `RefArch`) > **Site Status** tab > Site Status = **Online**
-5. [ ] Ensure **Passwordless Login Callback Secret Key** (`passwordlessLoginCallbackSecretKey`) site preference has been set. This key is appended to the call back URL as a querystring parameter. It is used to [verify the authenticity](https://github.com/SalesforceCommerceCloud/plugin_passwordlesslogin/blob/main/cartridges/plugin_passwordlesslogin/cartridge/scripts/helpers/passwordlessLoginHelpers.js#L39) of the callback request.
+    - **Administration** > **Sites** > **Manage Sites** > Click on Site Name (ex: `RefArch`) > **Site Status** tab > Site Status = **Online**
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 'use strict';
 
-const { PWDLESS_LOGIN } = require('../../utils/constants');
+const { PWDLESS_LOGIN, HYBRID_AUTH_PREF } = require('../../utils/constants');
 const {
     addToSiteCartridgePath,
     getLocaleIds,
@@ -205,7 +205,6 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
     logger.info(`${SCRIPT_NAME} Updating site preferences on: ${vars.siteId}`);
     await updateSitePreferences({ env, logger }, [vars.siteId], PWDLESS_LOGIN.SITE_PREF_GROUP, {
         c_enablePasswordlessLogin: true,
-        c_passwordlessLoginCallbackSecretKey: vars.pwdlessLoginCallbackSecretKey,
         c_orgId: vars.orgID,
         c_shortCode: env.shortCode
     });
@@ -232,6 +231,29 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
 };
 
 /**
+ * enable hybrid auth for the site
+ * @param env
+ * @param logger
+ * @param helpers
+ * @param vars
+ */
+const enableHybridAuth = async ({ env, logger, helpers, vars }) => {
+    if (!vars.siteId || !vars.pwdlessClientID || !vars.pwdlessClientSecret) return;
+    const { siteArchiveImportText } = helpers;
+
+    logger.info(`Enabling hybrid authentication for ${vars.siteId}`);
+    var xmlMapping = [[
+        `sites/${vars.siteId}/preferences.xml`,
+        HYBRID_AUTH_PREF({
+            slasPrivateClientId: vars.pwdlessClientID,
+            slasPrivateClientSecret: vars.pwdlessClientSecret
+        })
+    ]];
+
+    await siteArchiveImportText(env, new Map(xmlMapping));
+};
+
+/**
  * Updates site settings for passwordless login
  * @param {object} args
  * @param {import('@SalesforceCommerceCloud/b2c-tools').Environment} args.env
@@ -242,11 +264,10 @@ const updateCartridgePathAndSitePreferences = async ({ env, logger, vars }) => {
  * @return {Promise<void>}
  */
 module.exports = async function ({ env, logger, helpers, vars }, updateSlasClient = true) {
-    if (!vars.pwdlessClientID || !vars.pwdlessClientSecret || !vars.pwdlessLoginCallbackSecretKey || !env.shortCode || !vars.orgID) {
+    if (!vars.pwdlessClientID || !vars.pwdlessClientSecret || !env.shortCode || !vars.orgID) {
         logger.error(`${SCRIPT_NAME} Could not continue missing at least 1 of the below environment variables.\n
             SFCC_VARS__pwdlessClientID (${vars.pwdlessClientID})\n
             SFCC_VARS__pwdlessClientSecret (${vars.pwdlessClientSecret})\n
-            SFCC_VARS__pwdlessLoginCallbackSecretKey (${vars.pwdlessLoginCallbackSecretKey})\n
             SFCC_SHORT_CODE (${env.shortCode})\n
             SFCC_ORGANIZATION_ID (${vars.orgID})`);
     } else {
@@ -260,6 +281,9 @@ module.exports = async function ({ env, logger, helpers, vars }, updateSlasClien
 
         // update and import service definitions
         await importServiceDefinitions({ env, logger, helpers, vars });
+
+        // enable hybrid auth for the site
+        await enableHybridAuth({ env, logger, helpers, vars });
 
         // set passwordless login site preferences and cartridge path
         await updateCartridgePathAndSitePreferences({ env, logger, vars });
