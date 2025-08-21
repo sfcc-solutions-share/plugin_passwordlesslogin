@@ -15,7 +15,7 @@ module.exports = {
         PWDLESS_LOGIN: 'plugin_pwdless.scapi.auth'
     },
     JWKS_CACHE_NAME: 'slasJWKS',
-    JWKS_CACHE_KEY: `jwks-${ORG_ID}`,
+    JWKS_CACHE_KEY_PREFIX: `jwks-${ORG_ID}`,
     ORG_ID: ORG_ID,
     SHORT_CODE: SHORT_CODE,
     SCAPI_CHANNEL_ID: currentSite.ID,

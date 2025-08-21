@@ -127,24 +127,27 @@ const validateSLASToken = (jwt) => {
 
         // Get JWKS from cache or fetch from slas
         const jwksCache = CacheMgr.getCache(scapiConfig.JWKS_CACHE_NAME);
-        const jwksStr = jwksCache.get(scapiConfig.JWKS_CACHE_KEY, () => {
+        const jwksCacheKey = scapiConfig.JWKS_CACHE_KEY_PREFIX + '-' + kid;
+        const jwk = jwksCache.get(jwksCacheKey, () => {
             const jwksResponse = scapiModel.getJWKS();
             if (jwksResponse.success) {
-                return jwksResponse.jwks;
+                const jwks = JSON.parse(jwksResponse.jwks);
+
+                // Find the matching key by kid; SLAS rotates keys and provides a key set
+                const jwk = jwks.keys.find(key => key.kid === kid);
+                if (jwk) {
+                    return JSON.stringify(jwk);
+                }
             }
             throw new Error('Failed to retrieve JWKS keys from SLAS service; cannot validate');
         });
-        const jwks = JSON.parse(jwksStr);
-
-        // Find the matching key by kid; SLAS rotates keys and provides a key set
-        const jwk = jwks.keys.find(key => key.kid === kid);
         if (!jwk) {
             Logger.error('No matching key found in JWKS for kid: ' + kid);
             return false
         }
 
         // Parse the public key from JWK (needs string form)
-        const publicKey = CertificateUtils.parsePublicKeyFromJWK(JSON.stringify(jwk));
+        const publicKey = CertificateUtils.parsePublicKeyFromJWK(jwk);
 
         const jws = JWS.parse(jwt)
 
