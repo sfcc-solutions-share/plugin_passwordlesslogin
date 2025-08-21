@@ -8,6 +8,16 @@ const StringUtils = require('dw/util/StringUtils');
 const currentSite = Site.getCurrent();
 
 /**
+ * get logger
+ * @param {string} logCategory - the category of the logger
+ * @returns {dw.system.Logger} logger instance
+ */
+const getLogger = (logCategory) => {
+    const Logger = require('dw/system/Logger');
+    return Logger.getLogger('plugin_passwordlesslogin', logCategory || 'general');
+};
+
+/**
  * get site preference value by name
  * @param {string} name - site preference name
  * @returns {string|null} the site preference
@@ -39,10 +49,10 @@ const getCurrentLocale = () => {
 };
 
 const getCallbackUrl = () => {
-    const Logger = require('dw/system/Logger');
     const URLAction = require('dw/web/URLAction');
     const URLUtils = require('dw/web/URLUtils');
 
+    const logger = getLogger('getCallbackUrl');
     const locale = getCurrentLocale();
     const siteId = currentSite.getID();
 
@@ -59,7 +69,7 @@ const getCallbackUrl = () => {
             return URLUtils.https(new URLAction(action, siteId, locale)).toString();
         }
     } catch (ex) {
-        Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+        logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
     }
     return URLUtils.https(action).toString();
 };
@@ -70,8 +80,8 @@ const getCallbackUrl = () => {
  * @returns {Object} parsed JSON body
  */
 const parsePasswordlessLoginCallback = (req) => {
-    const Logger = require('dw/system/Logger');
     const Request = require('dw/system/Request');
+    const logger = getLogger('parsePasswordlessLoginCallback');
     var parsedBody = {};
     if (!req) return parsedBody;
     var requestBody = null;
@@ -86,7 +96,7 @@ const parsePasswordlessLoginCallback = (req) => {
     try {
         parsedBody = JSON.parse(requestBody);
     } catch (ex) {
-        Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+        logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
     }
     return parsedBody;
 };
@@ -102,14 +112,14 @@ const validateSLASToken = (jwt) => {
     const Encoding = require('dw/crypto/Encoding');
     const JWS = require('dw/crypto/JWS');
     const JWSHeader = require('dw/crypto/JWSHeader');
-    const Logger = require('dw/system/Logger');
+    const logger = getLogger('validateSLASToken');
     const scapiConfig = require('*/cartridge/scripts/config/scapiConfig');
     const scapiModel = require('*/cartridge/models/scapiModel');
 
     try {
         const jwtParts = jwt.split('.');
         if (jwtParts.length !== 3) {
-            Logger.error('Invalid JWT format - must have 3 parts');
+            logger.error('Invalid JWT format - must have 3 parts');
             return false;
         }
 
@@ -120,7 +130,7 @@ const validateSLASToken = (jwt) => {
         const kid = jwsHeader.toMap().get('kid');
 
         if (!kid) {
-            Logger.error('JWT header missing kid');
+            logger.error('JWT header missing kid');
             return false;
         }
 
@@ -141,7 +151,7 @@ const validateSLASToken = (jwt) => {
             throw new Error('Failed to retrieve JWKS keys from SLAS service; cannot validate');
         });
         if (!jwk) {
-            Logger.error('No matching key found in JWKS for kid: ' + kid);
+            logger.error('No matching key found in JWKS for kid: ' + kid);
             return false;
         }
 
@@ -167,16 +177,16 @@ const validateSLASToken = (jwt) => {
             // Check expiration
             const currentTime = Math.floor(Date.now() / 1000);
             if (payload.exp && payload.exp < currentTime) {
-                Logger.error('JWT has expired');
+                logger.error('JWT has expired');
                 return false;
             }
 
             return true;
         }
-        Logger.error('JWT signature verification failed');
+        logger.error('JWT signature verification failed');
         return false;
     } catch (error) {
-        Logger.error('Error validating JWT: ' + error.toString());
+        logger.error('Error validating JWT: ' + error.toString());
         return false;
     }
 };
@@ -190,6 +200,7 @@ const validateSLASToken = (jwt) => {
 const validateCallback = (parsedBody, slasCallbackToken) => {
     const CustomerMgr = require('dw/customer/CustomerMgr');
 
+    const logger = getLogger('validateCallback');
     const email = parsedBody.email_id || null;
     const login = parsedBody.login_id || null;
     const token = parsedBody.token || null;
@@ -201,11 +212,15 @@ const validateCallback = (parsedBody, slasCallbackToken) => {
     // check that the token contains only digits
     const isTokenValid = token && /^\d+$/.test(token);
 
+    const pwdlessCustomerEmail = pwdlessCustomer && pwdlessCustomer.profile ? pwdlessCustomer.profile.email : null;
+    const pwdlessCustomerId = pwdlessCustomer ? pwdlessCustomer.ID : null;
+    logger.debug('isSlasCallbackTokenValid: {0}, isTokenValid: {1}, email: {2}, customerId: {3}, pwdlessCustomerId: {4}, pwdlessCustomerEmail: {5}', isSlasCallbackTokenValid, isTokenValid, email, customerId, pwdlessCustomerId, pwdlessCustomerEmail);
+
     const success = !!(isSlasCallbackTokenValid && isTokenValid && email && customerId
-        && pwdlessCustomer
-        && pwdlessCustomer.profile
-        && String(pwdlessCustomer.profile.email).toLowerCase() === String(email).toLowerCase()
-        && pwdlessCustomer.ID === customerId);
+        && pwdlessCustomerEmail
+        && pwdlessCustomerId
+        && String(pwdlessCustomerEmail).toLowerCase() === String(email).toLowerCase()
+        && pwdlessCustomerId === customerId);
 
     return {
         success,
@@ -298,6 +313,7 @@ const handleAuth = ({ login, email }) => {
         error: null,
         profiles: []
     };
+    const logger = getLogger('handleAuth');
     const errorMessage = Resource.msg('error.message.passwordlesslogin.form', 'login', null);
 
     if (!login && (!email || !validateEmail(email))) {
@@ -321,6 +337,7 @@ const handleAuth = ({ login, email }) => {
 
     // error if login has not been set
     if (!loginId) {
+        logger.debug('email {0} or login {1} not found in the system', email, login);
         result.status = status.NOT_FOUND;
         result.error = errorMessage;
         return result;
@@ -329,6 +346,7 @@ const handleAuth = ({ login, email }) => {
     // error if no profile is found for the login
     const pwdlessCustomer = CustomerMgr.getCustomerByLogin(loginId);
     if (!pwdlessCustomer) {
+        logger.debug('getCustomerByLogin {0} not found in the system', loginId);
         result.status = status.NOT_FOUND;
         result.error = errorMessage;
         return result;
@@ -370,7 +388,12 @@ const sendPasswordlessLoginEmail = (email, passwordlessToken, passwordlessCustom
  * @returns {Object} plain javascript object with cookie names and values
  */
 const convertCookieStringsToObject = (cookieStrings) => {
+    const logger = getLogger('convertCookieStringsToObject');
     var cookieObject = {};
+    if (!cookieStrings || !cookieStrings.length) {
+        logger.error('cookieStrings is empty or not an array');
+        return cookieObject;
+    }
     cookieStrings.toArray().forEach(function (cookieString) {
         var cookieParts = cookieString.split(';');
         var nameValue = cookieParts.shift().split('=');
@@ -456,9 +479,14 @@ const removeCookie = (name, resp) => {
  * @property {number} cookieToSet.maxAge - time to live for cookie.
  * @param {Object} response - response object to set the cookies to. {dw.system.Response} if SLAS was triggered from onSession.
  * {res.base} if SLAS was triggered from Login Page.
+ * @param {string[]} requiredCookies - array of required cookie names to check
+ * @returns {boolean} true if all required cookies were set, false otherwise
  */
-const setCookiesToResponse = (cookiesToSet, response) => {
+const setCookiesToResponse = (cookiesToSet, response, requiredCookies) => {
     const config = require('*/cartridge/scripts/config/scapiConfig');
+    var requiredCookiesSet = !(requiredCookies && requiredCookies.length);
+    var setCookieNames = [];
+
     Object.keys(cookiesToSet).forEach(function (key) {
         var value = cookiesToSet[key].value + '';
         var maxAge = cookiesToSet[key].maxAge || null;
@@ -480,7 +508,16 @@ const setCookiesToResponse = (cookiesToSet, response) => {
             }
         }
         response.addHttpCookie(createCookie(key, value, maxAge));
+        setCookieNames.push(key);
     });
+
+    if (requiredCookies && requiredCookies.length) {
+        requiredCookiesSet = requiredCookies.every(function (cookieName) {
+            return setCookieNames.indexOf(cookieName) !== -1;
+        });
+    }
+
+    return requiredCookiesSet;
 };
 
 /**
@@ -566,8 +603,7 @@ const getSessionVars = () => {
  * @returns {Object} parsed JSON body
  */
 const parseRequestBody = (req) => {
-    var Logger = require('dw/system/Logger');
-    var log = Logger.getLogger('plugin_passwordlesslogin', 'plugin_passwordlesslogin.sessionVars');
+    const logger = getLogger('parseRequestBody');
     var parsedBody = {};
     if (!req) return parsedBody;
     var requestBody = null;
@@ -582,7 +618,7 @@ const parseRequestBody = (req) => {
     try {
         parsedBody = JSON.parse(requestBody);
     } catch (ex) {
-        log.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
+        logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
     }
     return parsedBody;
 };
@@ -612,6 +648,7 @@ const restoreSessionVars = (sessionVars) => {
 /**
  * call internal controller to set session variables and collect all required cookies to apply to the response
  * @param {Object} cookiesToSet - cookies from auth result
+ * @returns {Object} - cookies to be set
  */
 const transferSessionVars = (cookiesToSet) => {
     const config = require('*/cartridge/scripts/config/scapiConfig');
@@ -637,13 +674,20 @@ const transferSessionVars = (cookiesToSet) => {
     // call the controller service
     var svcResponse = scapiModel.saveSessionVars(parameters);
     if (svcResponse.status === 200) {
-        return;
+        return convertCookieStringsToObject(svcResponse.headers.get('set-cookie'));
     }
 
     if (svcResponse.status === 302) {
-        parameters.cookieString = getCookieString(cookiesToSet);
-        scapiModel.saveSessionVars(parameters);
+        var responseCookies = convertCookieStringsToObject(svcResponse.headers.get('set-cookie'));
+        parameters.cookieString = getCookieString(responseCookies);
+        svcResponse = scapiModel.saveSessionVars(parameters);
+        if (svcResponse.ok) {
+            // we want to return the original cookies from the 302 redirect
+            return responseCookies;
+        }
     }
+
+    return cookiesToSet;
 };
 
 module.exports = {
@@ -653,6 +697,7 @@ module.exports = {
     getCookie,
     getCurrentLocale,
     getEncodedServiceCredentials,
+    getLogger,
     getSessionVars,
     getSitePreference,
     getUsidFromRefreshCookie,

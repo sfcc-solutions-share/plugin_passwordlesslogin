@@ -47,6 +47,7 @@ server.post(
         const URLUtils = require('dw/web/URLUtils');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
         const scapiModel = require('*/cartridge/models/scapiModel');
+        const logger = helpers.getLogger('PasswordlessLogin-Auth');
 
         var email = req.form.loginEmail;
         var login = req.form.login || null;
@@ -101,6 +102,7 @@ server.post(
             successObject.usid = authResult.usid || null;
             res.json(successObject);
         } else {
+            logger.error('Error during passwordless login auth');
             res.json(createErrorResponse(source, Resource.msg('error.message.passwordlesslogin.auth', 'login', null)));
         }
         return next();
@@ -119,6 +121,7 @@ server.post('Callback',
     server.middleware.https,
     function (req, res, next) {
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
+        const logger = helpers.getLogger('PasswordlessLogin-Callback');
 
         var parsedBody = helpers.parsePasswordlessLoginCallback(req);
         const slasCallbackToken = req.httpHeaders.get('x-slas-callback-token');
@@ -128,6 +131,7 @@ server.post('Callback',
             helpers.sendPasswordlessLoginEmail(email, token, pwdlessCustomer);
         }
 
+        logger.debug('callback success: {0}', success);
         res.json({
             success: success
         });
@@ -147,12 +151,12 @@ server.use('Login',
     server.middleware.https,
     function (req, res, next) {
         const BasketMgr = require('dw/order/BasketMgr');
-        const Logger = require('dw/system/Logger');
         const Resource = require('dw/web/Resource');
         const config = require('*/cartridge/scripts/config/scapiConfig');
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
         const scapiModel = require('*/cartridge/models/scapiModel');
 
+        const logger = helpers.getLogger('PasswordlessLogin-Login');
         var source = req.querystring.source || req.form.source || 'form';
         var token = req.querystring.token || req.querystring.Token || req.form.token;
         var usid = req.querystring.usid || req.form.usid || null;
@@ -160,6 +164,12 @@ server.use('Login',
         var errorMessage = Resource.msg('error.passwordless.login.failure', 'login', null);
         var cookiesToRemove = [config.REFRESH_TOKEN_COOKIE_NAME_GUEST];
         var isTokenValid = token && /^\d{8}$/.test(token);
+        var requiredCookiesSet = false;
+        var requiredCookies = [
+            config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED,
+            config.ACCESS_TOKEN_COOKIE_NAME,
+            'dwsid'
+        ];
 
         // error out if token is not present
         if (!token || !isTokenValid) {
@@ -209,12 +219,11 @@ server.use('Login',
                 scapiModel.mergeBasket(authResult.accessToken);
             }
         } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+            logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
         }
 
         // get dwsid cookie from authResult
         var cookiesToSet = helpers.convertCookieStringsToObject(authResult.headers.get('set-cookie'));
-
         cookiesToSet[config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED] = {
             value: authResult.refreshToken,
             maxAge: authResult.refreshTokenExpiresIn
@@ -226,7 +235,8 @@ server.use('Login',
         };
 
         // set cookies to response
-        helpers.setCookiesToResponse(cookiesToSet, res.base);
+        requiredCookiesSet = helpers.setCookiesToResponse(cookiesToSet, res.base, requiredCookies);
+        logger.debug('requiredCookiesSet from authResult: {0}', requiredCookiesSet);
 
         // remove guest refresh token cookie if it exists
         cookiesToRemove.forEach(function (cookie) {
@@ -235,12 +245,23 @@ server.use('Login',
 
         // call internal controller and save session variables to new session
         try {
-            helpers.transferSessionVars(cookiesToSet);
+            var responseCookies = helpers.transferSessionVars(cookiesToSet);
+            if (!requiredCookiesSet) {
+                // this was added because there is some kind of latency happening where the cookies are not set in the response
+                // when hybrid auth is initially enabled
+                // so we try to set them again after calling the internal controller that transfers session variables
+                // this is not ideal, but it works for now
+                logger.warn('Required cookies were not set, attempting to set with cookies from internal controller');
+                requiredCookiesSet = helpers.setCookiesToResponse(responseCookies, res.base, requiredCookies);
+                logger.debug('requiredCookiesSet from internal controller: {0}', requiredCookiesSet);
+            }
         } catch (e) {
-            Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
+            logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
         }
 
         var redirectUrl = require('*/cartridge/scripts/helpers/accountHelpers').getLoginRedirectURL(rurl, req.session.privacyCache, false).toString();
+        logger.debug('pwdless login was successful redirecting to : {0}', redirectUrl);
+
         if (source === 'ajax') {
             res.json({
                 success: true,
