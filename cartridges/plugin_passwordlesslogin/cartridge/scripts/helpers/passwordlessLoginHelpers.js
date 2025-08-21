@@ -127,14 +127,14 @@ const validateSLASToken = (jwt) => {
         // Get JWKS from cache or fetch from slas
         const jwksCache = CacheMgr.getCache(scapiConfig.JWKS_CACHE_NAME);
         const jwksCacheKey = scapiConfig.JWKS_CACHE_KEY_PREFIX + '-' + kid;
-        const jwk = jwksCache.get(jwksCacheKey, () => {
+        var jwk = jwksCache.get(jwksCacheKey, () => {
             const jwksResponse = scapiModel.getJWKS();
             if (jwksResponse.success) {
                 const jwks = JSON.parse(jwksResponse.jwks);
 
                 // Find the matching key by kid; SLAS rotates keys and provides a key set
-                const jwkMatch = jwks.keys.find(key => key.kid === kid);
-                if (jwkMatch) {
+                jwk = jwks.keys.find(key => key.kid === kid);
+                if (jwk) {
                     return JSON.stringify(jwk);
                 }
             }
