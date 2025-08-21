@@ -118,7 +118,6 @@ module.exports = {
         }
         let defaultClientId = uuid4();
         let defaultClientSecret = uuid4().replace(/-/g, '');
-        let defaultCallbackSecret = uuid4().replace(/-/g, '');
         let defaultStorefrontPassword = uuid4().replace(/-/g, '');
 
         // ensure vars are set in non-interactive mode (CI)

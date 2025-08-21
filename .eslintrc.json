@@ -64,7 +64,8 @@
                 "ecmaVersion": 2020
             },
             "env": {
-                "node": true
+                "node": true,
+                "es6": true
             },
             "rules": {
                 "default-param-last": "off",
