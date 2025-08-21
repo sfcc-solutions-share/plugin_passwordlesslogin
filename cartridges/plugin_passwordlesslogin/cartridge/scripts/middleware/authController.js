@@ -31,8 +31,8 @@ const authController = (req, res, next) => {
             statusCode = 501;
         }
         log.error(
-            'Error validating service credentials! Please verify "plugin_pwdless.internal-controller.cred" credentials; status code: ' +
-                statusCode
+            'Error validating service credentials! Please verify "plugin_pwdless.internal-controller.cred" credentials; status code: '
+                + statusCode
         );
         res.setStatusCode(statusCode);
         res.json(viewData);

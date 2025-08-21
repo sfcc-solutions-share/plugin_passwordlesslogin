@@ -302,7 +302,6 @@ const SHOP_API = (clientId) => ({
     ]
 });
 
-
 const PASSWORDLESS_SERVICES = (config) => `<?xml version="1.0" encoding="UTF-8"?>
     <services xmlns="http://www.demandware.com/xml/impex/services/2014-09-26">
         <service-credential service-credential-id="plugin_pwdless.scapi.auth.cred">

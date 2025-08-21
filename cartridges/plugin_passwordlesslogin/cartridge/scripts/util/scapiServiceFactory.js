@@ -49,7 +49,7 @@ const ScapiServiceFactory = {
     buildJWKSRequest: function () {
         const requestContainer = {
             requestMethod: 'GET',
-            serviceUrl: config.SLAS_JWKS_ENDPOINT,
+            serviceUrl: config.SLAS_JWKS_ENDPOINT
         };
 
         return requestContainer;
@@ -148,7 +148,7 @@ const ScapiServiceFactory = {
                 Cookie: requestParams.cookieString
             },
             data: {
-                sessionVars: requestParams.sessionVars,
+                sessionVars: requestParams.sessionVars
             }
         };
     }

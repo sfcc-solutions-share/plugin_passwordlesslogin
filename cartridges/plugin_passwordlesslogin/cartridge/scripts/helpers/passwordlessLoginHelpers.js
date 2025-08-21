@@ -62,7 +62,7 @@ const getCallbackUrl = () => {
         Logger.error(ex.toString() + ' in ' + ex.fileName + ':' + ex.lineNumber);
     }
     return URLUtils.https(action).toString();
-}
+};
 
 /**
  * Parse passwordless login callback post
@@ -91,7 +91,6 @@ const parsePasswordlessLoginCallback = (req) => {
     return parsedBody;
 };
 
-
 /**
  * Validates the SLAS token via the JWKS
  * @param {string} jwt - the JWT token to validate
@@ -111,7 +110,7 @@ const validateSLASToken = (jwt) => {
         const jwtParts = jwt.split('.');
         if (jwtParts.length !== 3) {
             Logger.error('Invalid JWT format - must have 3 parts');
-            return false
+            return false;
         }
 
         const encodedHeader = jwtParts[0];
@@ -122,7 +121,7 @@ const validateSLASToken = (jwt) => {
 
         if (!kid) {
             Logger.error('JWT header missing kid');
-            return false
+            return false;
         }
 
         // Get JWKS from cache or fetch from slas
@@ -134,8 +133,8 @@ const validateSLASToken = (jwt) => {
                 const jwks = JSON.parse(jwksResponse.jwks);
 
                 // Find the matching key by kid; SLAS rotates keys and provides a key set
-                const jwk = jwks.keys.find(key => key.kid === kid);
-                if (jwk) {
+                const jwkMatch = jwks.keys.find(key => key.kid === kid);
+                if (jwkMatch) {
                     return JSON.stringify(jwk);
                 }
             }
@@ -143,13 +142,13 @@ const validateSLASToken = (jwt) => {
         });
         if (!jwk) {
             Logger.error('No matching key found in JWKS for kid: ' + kid);
-            return false
+            return false;
         }
 
         // Parse the public key from JWK (needs string form)
         const publicKey = CertificateUtils.parsePublicKeyFromJWK(jwk);
 
-        const jws = JWS.parse(jwt)
+        const jws = JWS.parse(jwt);
 
         const isValid = jws.verify(publicKey);
 
@@ -172,15 +171,15 @@ const validateSLASToken = (jwt) => {
                 return false;
             }
 
-            return true
+            return true;
         }
         Logger.error('JWT signature verification failed');
-        return false
+        return false;
     } catch (error) {
         Logger.error('Error validating JWT: ' + error.toString());
-        return false
+        return false;
     }
-}
+};
 
 /**
  * Validates the callback from the passwordless login
@@ -284,7 +283,7 @@ const searchProfiles = (email) => {
  * @param {Object} params - an object containing login and email
  * @returns {Object} results object
  */
-const handleAuth = ({login, email}) => {
+const handleAuth = ({ login, email }) => {
     const CustomerMgr = require('dw/customer/CustomerMgr');
     const Resource = require('dw/web/Resource');
     const status = {
@@ -292,7 +291,7 @@ const handleAuth = ({login, email}) => {
         ERROR: 'ERROR',
         MULTI: 'MULTI',
         NOT_FOUND: 'NOT_FOUND'
-    }
+    };
     const result = {
         status: status.OK,
         loginId: null,
@@ -467,13 +466,13 @@ const setCookiesToResponse = (cookiesToSet, response) => {
             switch (key) {
                 case config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED:
                 case config.REFRESH_TOKEN_COOKIE_NAME_GUEST:
-                    maxAge = config.REFRESH_TOKEN_COOKIE_AGE
+                    maxAge = config.REFRESH_TOKEN_COOKIE_AGE;
                     break;
                 case config.USID_COOKIE_NAME:
-                    maxAge = config.USID_COOKIE_AGE
+                    maxAge = config.USID_COOKIE_AGE;
                     break;
                 case config.ACCESS_TOKEN_COOKIE_NAME:
-                    maxAge = config.ACCESS_TOKEN_COOKIE_AGE
+                    maxAge = config.ACCESS_TOKEN_COOKIE_AGE;
                     break;
                 default:
                     maxAge = null;
@@ -525,16 +524,16 @@ const getUsidFromRefreshCookie = () => {
 const getEncodedServiceCredentials = (serviceId) => {
     var service = LocalServiceRegistry.createService(serviceId, {});
     if (
-        service &&
-        service.configuration &&
-        service.configuration.credential &&
-        service.configuration.credential.user &&
-        service.configuration.credential.password
+        service
+        && service.configuration
+        && service.configuration.credential
+        && service.configuration.credential.user
+        && service.configuration.credential.password
     ) {
         return StringUtils.encodeBase64(
-            service.configuration.credential.user +
-            ':' +
-            service.configuration.credential.password
+            service.configuration.credential.user
+            + ':'
+            + service.configuration.credential.password
         );
     }
 

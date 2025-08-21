@@ -1,8 +1,7 @@
 {
     "root": true,
     "extends": [
-        "airbnb-base/legacy",
-        "prettier"
+        "airbnb-base/legacy"
     ],
     "parserOptions": {
         "ecmaVersion": 2018
@@ -15,6 +14,9 @@
         "session": true
     },
     "rules": {
+        "func-names": "off",
+        "function-paren-newline": "off",
+        "global-require": "off",
         "import/no-unresolved": "off",
         "indent": [
             "error",
@@ -24,7 +26,25 @@
                 "VariableDeclarator": 1
             }
         ],
-        "func-names": "off",
+        "max-len": "off",
+        "no-bitwise": "off",
+        "no-param-reassign": [
+            "error",
+            {
+                "props": false
+            }
+        ],
+        "no-plusplus": "off",
+        "object-curly-newline": "off",
+        "no-shadow": [
+            "error",
+            {
+                "allow": [
+                    "err",
+                    "callback"
+                ]
+            }
+        ],
         "require-jsdoc": "error",
         "valid-jsdoc": [
             "error",
@@ -38,22 +58,23 @@
                 "requireReturn": false
             }
         ],
-        "vars-on-top": "off",
-        "global-require": "off",
-        "no-shadow": [
-            "error",
-            {
-                "allow": [
-                    "err",
-                    "callback"
-                ]
-            }
-        ],
-        "max-len": "off",
-        "no-plusplus": "off",
-        "no-bitwise": "off"
+        "vars-on-top": "off"
     },
     "overrides": [
+        {
+            "files": [
+                "cartridges/**/client/*/js/**/*.js"
+            ],
+            "env": {
+                "browser": true,
+                "jquery": true
+            },
+            "rules": {
+                "global-require": "off",
+                "no-var": "off",
+                "prefer-const": "off"
+            }
+        },
         {
             "files": [
                 "features/*/*.js",
@@ -69,9 +90,15 @@
             },
             "rules": {
                 "default-param-last": "off",
+                "new-cap": 0,
                 "no-await-in-loop": "off",
                 "no-console": "off",
-                "no-restricted-syntax": "off"
+                "no-continue": 0,
+                "no-param-reassign": 0,
+                "no-restricted-syntax": "off",
+                "no-use-before-define": 0,
+                "require-jsdoc": 0,
+                "valid-jsdoc": 0
             }
         }
     ]

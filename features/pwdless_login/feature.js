@@ -192,7 +192,7 @@ module.exports = {
         // delete vars so that they do not default on subsequent runs
         delete vars.appliedSites;
         delete vars.siteId;
-        delete vars.pwdlessLoginCallbackSecretKey
+        delete vars.pwdlessLoginCallbackSecretKey;
     },
 
     /**

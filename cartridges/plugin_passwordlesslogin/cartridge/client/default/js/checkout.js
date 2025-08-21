@@ -4,10 +4,10 @@ var processInclude = require('base/util');
 
 $(document).ready(function () {
     // Apple pay
-    if (window.dw &&
-        window.dw.applepay &&
-        window.ApplePaySession &&
-        window.ApplePaySession.canMakePayments()) {
+    if (window.dw
+        && window.dw.applepay
+        && window.ApplePaySession
+        && window.ApplePaySession.canMakePayments()) {
         $('body').addClass('apple-pay-enabled');
     }
 

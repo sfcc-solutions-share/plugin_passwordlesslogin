@@ -23,9 +23,9 @@ server.post(
         var viewData = res.getViewData();
         var parsedBody = helpers.parseRequestBody(req);
         if (
-            parsedBody &&
-            parsedBody.sessionVars &&
-            Object.keys(parsedBody.sessionVars).length
+            parsedBody
+            && parsedBody.sessionVars
+            && Object.keys(parsedBody.sessionVars).length
         ) {
             helpers.restoreSessionVars(parsedBody.sessionVars);
             viewData.restoredVars = true;

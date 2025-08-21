@@ -121,7 +121,7 @@ server.post('Callback',
         const helpers = require('*/cartridge/scripts/helpers/passwordlessLoginHelpers');
 
         var parsedBody = helpers.parsePasswordlessLoginCallback(req);
-        const slasCallbackToken = req.httpHeaders.get('x-slas-callback-token')
+        const slasCallbackToken = req.httpHeaders.get('x-slas-callback-token');
         var { success, token, email, pwdlessCustomer } = helpers.validateCallback(parsedBody, slasCallbackToken);
 
         if (success) {
@@ -206,7 +206,7 @@ server.use('Login',
         // merge the guest basket
         try {
             if (BasketMgr.getCurrentBasket() && usid) {
-                scapiModel.mergeBasket(authResult.accessToken)
+                scapiModel.mergeBasket(authResult.accessToken);
             }
         } catch (e) {
             Logger.error(e.toString() + ' in ' + e.fileName + ':' + e.lineNumber);
