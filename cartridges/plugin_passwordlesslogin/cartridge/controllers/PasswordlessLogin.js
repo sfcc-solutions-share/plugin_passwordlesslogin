@@ -215,6 +215,16 @@ server.use('Login',
         // get dwsid cookie from authResult
         var cookiesToSet = helpers.convertCookieStringsToObject(authResult.headers.get('set-cookie'));
 
+        cookiesToSet[config.REFRESH_TOKEN_COOKIE_NAME_REGISTERED] = {
+            value: authResult.refreshToken,
+            maxAge: authResult.refreshTokenExpiresIn
+        };
+
+        cookiesToSet[config.ACCESS_TOKEN_COOKIE_NAME] = {
+            value: authResult.accessToken,
+            maxAge: config.ACCESS_TOKEN_COOKIE_AGE
+        };
+
         // set cookies to response
         helpers.setCookiesToResponse(cookiesToSet, res.base);
 
