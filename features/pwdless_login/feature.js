@@ -83,7 +83,6 @@ module.exports = {
     featureName: 'Passwordless Login',
     secretVars: [
         'pwdlessClientSecret',
-        'pwdlessLoginCallbackSecretKey',
         'storefrontPassword'
     ],
 
@@ -119,7 +118,6 @@ module.exports = {
         }
         let defaultClientId = uuid4();
         let defaultClientSecret = uuid4().replace(/-/g, '');
-        let defaultCallbackSecret = uuid4().replace(/-/g, '');
         let defaultStorefrontPassword = uuid4().replace(/-/g, '');
 
         // ensure vars are set in non-interactive mode (CI)
@@ -133,9 +131,6 @@ module.exports = {
             }
             if (!vars.pwdlessClientSecret) {
                 vars.pwdlessClientSecret = defaultClientSecret;
-            }
-            if (!vars.pwdlessLoginCallbackSecretKey) {
-                vars.pwdlessLoginCallbackSecretKey = defaultCallbackSecret;
             }
             if (!vars.storefrontPassword) {
                 vars.storefrontPassword = defaultStorefrontPassword;
@@ -162,13 +157,6 @@ module.exports = {
                 name: 'pwdlessClientSecret',
                 message: 'SLAS Private Client Secret?',
                 default: defaultClientSecret,
-                type: 'password',
-                mask: '*'
-            },
-            {
-                name: 'pwdlessLoginCallbackSecretKey',
-                message: 'Passwordless Login Callback Secret Key (user generated)?',
-                default: defaultCallbackSecret,
                 type: 'password',
                 mask: '*'
             },
@@ -204,6 +192,7 @@ module.exports = {
         // delete vars so that they do not default on subsequent runs
         delete vars.appliedSites;
         delete vars.siteId;
+        delete vars.pwdlessLoginCallbackSecretKey
     },
 
     /**
